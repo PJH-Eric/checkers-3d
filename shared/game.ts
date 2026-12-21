@@ -27,7 +27,7 @@ export const near = cells.map((c) =>
   ),
 );
 export function start(n = 2) {
-  let seats = n === 2 ? [0, 3] : [0, 2, 4];
+  let seats = n === 2 ? [0, 2] : [0, 2, 4];
   return {
     seats,
     b: cells.map((c) => seats.indexOf(c.camp)),

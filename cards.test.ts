@@ -61,6 +61,20 @@ for (const n of [2, 3]) {
   }
   assert(g.spent.every(Boolean));
 }
+const duo = start(2);
+assert.deepEqual(duo.seats, [0, 2]);
+for (const seat of [0, 1]) {
+  duo.turn = seat;
+  assert.equal(goal(duo, seat), seat === 0 ? 3 : 5);
+  const src = duo.b.indexOf(seat);
+  const dest = cells.flatMap((x, i) => (x.camp === goal(duo, seat) ? [i] : []));
+  assert.equal(dest.length, 15);
+  assert(
+    dest.every(
+      (i) => duo.b[i] === -1 && cardTargets(duo, "rabbit", src).has(i),
+    ),
+  );
+}
 let g = start(3);
 g.rank.push(1);
 assert(!useCard(g, "turtle", g.b.indexOf(1), g.b.indexOf(-1)));
