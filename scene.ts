@@ -89,33 +89,19 @@ light.shadow.mapSize.set(1024, 1024);
 light.shadow.bias = -0.0005;
 r.shadowMap.type = T.PCFShadowMap;
 slab.receiveShadow = holes.receiveShadow = true;
-import { forms, finish } from "./sculpts";
+import { forms, finish, headHeight } from "./sculpts";
 const ring = (radius: number, tube: number) =>
   new T.TorusGeometry(radius, tube, 10, 64).rotateX(-Math.PI / 2);
-const trims = [
-  ring(0.406, 0.032),
-  ring(0.334, 0.035),
-  ring(0.433, 0.029).rotateX(-0.45).rotateZ(-0.43),
-  new T.TorusGeometry(0.442, 0.036, 8, 10)
-    .rotateX(-Math.PI / 2)
-    .rotateY(Math.PI / 10),
-];
-const crowns = [
-  ring(0.394, 0.014),
-  new T.SphereGeometry(0.132, 24, 16).scale(1, 0.54, 1),
-  ring(0.482, 0.012).rotateX(-0.45).rotateZ(-0.43),
-  new T.TorusGeometry(0.31, 0.016, 8, 10)
-    .rotateX(-Math.PI / 2)
-    .rotateY(Math.PI / 10),
-];
 const balls = batch(forms[0], finish);
 balls.castShadow = true;
 const trim = batch(
-  trims[0],
+  ring(0.28, 0.014),
   new T.MeshPhongMaterial({ shininess: 90, specular: 0xffffff }),
 );
+const orbit = ring(0.349, 0.022).rotateX(-0.44).rotateZ(-0.43),
+  collar = ring(0.23, 0.013);
 const crown = batch(
-  crowns[0],
+  collar,
   new T.MeshPhongMaterial({ shininess: 80, specular: 0xffffff }),
 );
 const marks = [32, 3, 4].map((n) =>
@@ -127,7 +113,7 @@ const marks = [32, 3, 4].map((n) =>
   ),
 );
 const shadow = batch(
-  new T.CircleGeometry(0.465, 32).rotateX(-Math.PI / 2),
+  new T.CircleGeometry(0.373, 32).rotateX(-Math.PI / 2),
   new T.MeshBasicMaterial({
     color: 0x171127,
     transparent: true,
@@ -154,14 +140,9 @@ function layoutPiece(j: number, x: number, y: number, z: number) {
     m.instanceMatrix.needsUpdate = true;
   }
   place(balls, slot, 0);
-  place(trim, slot, [-0.232, -0.19, 0, -0.165][th]);
-  place(crown, slot, [-0.3, 0.329, 0, 0.227][th]);
-  place(
-    marks[v],
-    markSlots[j],
-    [0.297, 0.41, 0.36, 0.271][th],
-    pref.assist ? 1.8 : 1,
-  );
+  place(trim, slot, -0.06);
+  place(crown, slot, th === 2 ? headHeight : 0.39);
+  place(marks[v], markSlots[j], headHeight + 0.25, 1.28);
   shadow.setMatrixAt(slot, new T.Matrix4().makeTranslation(x, 0.012, z));
   shadow.instanceMatrix.needsUpdate = true;
 }
@@ -260,8 +241,8 @@ export function paint(
     slab.material.map = th === 0 ? tex : th === 3 ? marble : null;
     light.intensity = [2.5, 2, 2.1, 3][th];
     balls.geometry = forms[th];
-    trim.geometry = trims[th];
-    crown.geometry = crowns[th];
+    trim.visible = crown.visible = th !== 0;
+    crown.geometry = th === 2 ? orbit : collar;
     trim.material.color.set(["#e49d42", "#fff1cd", "#ffcf70", "#fff2ba"][th]);
     crown.material.color.set(["#ffdb8b", "#fff3ad", "#ffeab8", "#ffdb83"][th]);
     marks.forEach((m) =>
@@ -380,6 +361,10 @@ function hit(e: PointerEvent) {
     if (j === selected) {
       const base = project(new T.Vector3(p.x, 0.4, p.z));
       d = Math.min(d, Math.hypot(base.x - x, base.y - y));
+    }
+    if (j === exact && board[j] >= 0) {
+      const head = project(new T.Vector3(p.x, p.y + headHeight, p.z));
+      d = Math.min(d, Math.hypot(head.x - x, head.y - y));
     }
     if (j === exact) d *= 0.78;
     else if (d > 22) return;

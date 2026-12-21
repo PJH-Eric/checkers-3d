@@ -7,54 +7,68 @@ function lathe(profile: number[][], sides = 48) {
   );
 }
 
-function jelly() {
-  const g = new T.SphereGeometry(0.412, 60, 32);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      z = p.getZ(i);
-    const scale = 1 + 0.11 * Math.cos(6 * Math.atan2(z, x));
-    p.setXYZ(i, x * scale, p.getY(i) * 0.84, z * scale);
+// Dimensions are relative to one grid interval. The anchor sits 0.4 above the board.
+export const headHeight = 0.69;
+function pawn(theme: number) {
+  const profile = [
+    [0, -0.39],
+    [0.335, -0.39],
+    [0.36, -0.38],
+    [0.37, -0.355],
+    [0.37, -0.316],
+    [0.36, -0.303],
+    [0.344, -0.298],
+    [0.36, -0.29],
+    [0.368, -0.275],
+    [0.368, -0.21],
+    [0.362, -0.196],
+    [0.344, -0.184],
+    [0.292, -0.164],
+    [0.276, -0.15],
+    [0.276, -0.094],
+    [0.288, -0.073],
+    [0.284, -0.052],
+    [0.272, -0.04],
+    [0.22, -0.03],
+    [0.198, -0.016],
+    [0.166, 0.062],
+    [0.144, 0.16],
+    [0.135, 0.256],
+    [0.14, 0.322],
+    [0.16, 0.35],
+    [0.219, 0.363],
+    [0.233, 0.375],
+    [0.233, 0.409],
+    [0.22, 0.424],
+    [0.155, 0.433],
+    [0.141, 0.451],
+    [0.145, 0.48],
+  ];
+  for (let i = 0; i <= 24; i++) {
+    const a = -Math.PI / 3 + (i * 5 * Math.PI) / 72;
+    profile.push([0.246 * Math.cos(a), headHeight + 0.246 * Math.sin(a)]);
   }
-  g.computeVertexNormals();
-  return g;
+  const g = lathe(profile, theme === 3 ? 12 : 48);
+  if (theme === 1) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        z = p.getZ(i);
+      const scale =
+        1 +
+        0.08 *
+          Math.cos(6 * Math.atan2(z, x)) *
+          Math.min(1, Math.hypot(x, z) * 5);
+      p.setXYZ(i, x * scale, p.getY(i), z * scale);
+    }
+    g.computeVertexNormals();
+  }
+  if (theme !== 3) return g;
+  const cut = g.toNonIndexed();
+  cut.computeVertexNormals();
+  return cut;
 }
-
-export const forms = [
-  lathe([
-    [0, -0.37],
-    [0.29, -0.37],
-    [0.38, -0.34],
-    [0.41, -0.27],
-    [0.41, -0.21],
-    [0.448, -0.13],
-    [0.45, -0.04],
-    [0.425, 0.065],
-    [0.37, 0.154],
-    [0.28, 0.225],
-    [0.18, 0.264],
-    [0.09, 0.28],
-    [0, 0.285],
-  ]),
-  jelly(),
-  new T.SphereGeometry(0.354, 48, 32),
-  lathe(
-    [
-      [0, -0.36],
-      [0.34, -0.36],
-      [0.434, -0.29],
-      [0.434, -0.18],
-      [0.45, -0.145],
-      [0.45, 0.024],
-      [0.31, 0.227],
-      [0.24, 0.265],
-      [0, 0.265],
-    ],
-    10,
-  ).toNonIndexed(),
-];
-// Flat normals keep the cut faces distinct.
-forms[3].computeVertexNormals();
+export const forms = [0, 1, 2, 3].map(pawn);
 export const finish = new T.ShaderMaterial({
   uniforms: { theme: { value: 0 } },
   vertexShader: `
@@ -70,7 +84,7 @@ export const finish = new T.ShaderMaterial({
  varying vec3 N, pigment, local;
  void main(){
    vec3 n=normalize(N);
-   float key=dot(n,normalize(vec3(-.46,.76,.52)));
+   float key=dot(n,normalize(vec3(.58,.68,.52)));
    float edge=1.-clamp(n.z,0.,1.);
    float shade=.12+1.4*smoothstep(-.65,.95,key);
    if(theme==2){
@@ -79,13 +93,15 @@ export const finish = new T.ShaderMaterial({
    }
    if(theme==3) shade+=.45*sin(5.*atan(n.x,n.y+.00001));
    vec3 col=pigment*max(.09,shade);
-   col+=sqrt(pigment)*(.06+.46*pow(edge,3.));
-   vec2 uv=mat2(.8,-.6,.6,.8)*n.xy;
-   vec2 d=(uv-vec2(0.,.66))*vec2(3.4,8.);
+   col+=sqrt(pigment)*(.025+.19*pow(edge,3.));
+   vec2 uv=mat2(.8,.6,-.6,.8)*n.xy;
+   vec2 d=(uv-vec2(0.,.66))*vec2(5.,5.);
    float glint=1.-smoothstep(.45,1.1,length(d));
-   col+=vec3(1.,.97,.87)*(.78*glint+.11*pow(max(key,0.),8.));
-   col+=.52*(1.-smoothstep(.025,.11,length(uv-vec2(.39,.57))));
-   col+=sqrt(pigment)*.65*smoothstep(.74,.99,-uv.y);
+   col+=vec3(1.,.97,.87)*(.38*glint+.17*pow(max(key,0.),8.));
+   col*=.52+.48*smoothstep(.0,.13,abs(local.y-.34));
+   col*=.55+.45*smoothstep(.0,.07,abs(local.y-.45));
+   col*=.6+.4*smoothstep(.0,.024,abs(local.y+.3));
+   col+=sqrt(pigment)*.19*smoothstep(.74,.99,-uv.y);
    if(theme==3){
      float facet=dot(n,normalize(vec3(-.54,.45,.71)));
      col+=.43*pow(max(facet,0.),16.);

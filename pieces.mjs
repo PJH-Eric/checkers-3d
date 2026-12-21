@@ -48,6 +48,11 @@ try {
       ];
     }
     for (let i of ids) {
+      await p.touchscreen.tap(...at(i, 1.09));
+      assert.equal(await selected(), i, "head " + i + " width " + width);
+    }
+    await p.keyboard.press("Escape");
+    for (let i of ids) {
       await p.touchscreen.tap(...at(i));
       assert.equal(await selected(), i, "seat " + i + " width " + width);
     }
