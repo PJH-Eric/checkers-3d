@@ -32,6 +32,10 @@ try {
   await p.tap("#say");
   await p.waitForSelector('section:text("Hi")');
   await p.tap("#toggleChat");
+  const roomBounds = await p.locator(".waiting").boundingBox();
+  const chatBounds = await p.locator("#toggleChat").boundingBox();
+  if (roomBounds.y + roomBounds.height > chatBounds.y)
+    throw Error("Room overlaps chat");
   await p.screenshot({ path: "screens/room.png" });
   await p.tap("#ready");
   await p.waitForSelector("strong");
