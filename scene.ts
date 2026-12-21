@@ -65,7 +65,9 @@ let holes = batch(
     new T.TorusGeometry(0.406, 0.035, 8, 32).rotateX(Math.PI / 2),
     new T.MeshBasicMaterial(),
   );
-export const colors = ["#008486", "#df4232", "#7244c9"];
+import { createCamps, palettes } from "./camps";
+const zones = createCamps(s);
+const resting: string[] = [];
 import { pref } from "./prefs";
 light.castShadow = true;
 Object.assign(light.shadow.camera, {
@@ -313,6 +315,8 @@ new ResizeObserver(() => {
 export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
   home = menu && !pref.quiet;
   let th = pref.theme;
+  const colors = palettes[th];
+  zones.update(g, th);
   if (lastQuality !== pref.quality) {
     lastQuality = pref.quality;
     r.shadowMap.enabled = lastQuality === 2;
@@ -339,16 +343,6 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
     slab.material.color.set(["#ffffff", "#ffb6cc", "#253362", "#eeeae4"][th]);
     slab.material.needsUpdate = true;
     balls.material.shininess = [72, 25, 100, 140][th];
-    colors.splice(
-      0,
-      3,
-      ...[
-        ["#008486", "#df4232", "#7244c9"],
-        ["#00aac9", "#f22b83", "#843be2"],
-        ["#28cce9", "#ff538e", "#ffbd29"],
-        ["#d88908", "#6485a8", "#ac4125"],
-      ][th],
-    );
   }
   if (r.getPixelRatio() !== Math.min(pref.quality + 1, devicePixelRatio))
     r.setPixelRatio(Math.min(pref.quality + 1, devicePixelRatio));
@@ -380,6 +374,12 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
       balls.setColorAt(slots[j], new T.Color(colors[v]));
       layoutPiece(j, x, y, z);
     }
+    resting[j] =
+      cursor === j || i === j
+        ? "white"
+        : g.last.includes(j)
+          ? "#ffdc57"
+          : zones.rim[j];
     for (let m of [holes, rings]) {
       m.setMatrixAt(
         j,
@@ -393,12 +393,8 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
               ? opts.get(j).length > 2
                 ? "#82ffaf"
                 : "#ffdc57"
-              : ["#593623", "#c26791", "#0a1136", "#777371"][th]
-            : cursor === j || i === j
-              ? "white"
-              : g.last.includes(j)
-                ? "#ffdc57"
-                : ["#efba80", "#fff0fc", "#668cf2", "#d2b788"][th],
+              : zones.wells[j]
+            : resting[j],
         ),
       );
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
@@ -555,11 +551,7 @@ canvas.onpointermove = (e) => {
       cells.forEach((_, j) =>
         rings.setColorAt(
           j,
-          new T.Color(
-            path.includes(j)
-              ? "#fff458"
-              : ["#efba80", "#fff0fc", "#668cf2", "#d2b788"][pref.theme],
-          ),
+          new T.Color(path.includes(j) ? "#fff458" : resting[j]),
         ),
       );
       rings.instanceColor.needsUpdate = true;

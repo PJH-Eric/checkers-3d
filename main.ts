@@ -1,7 +1,8 @@
 import "./style.css";
 import { choose } from "./shared/ai";
 import { start, play, remaining, paths } from "./shared/game";
-import { paint, input, reset, colors } from "./scene";
+import { palettes } from "./camps";
+import { paint, input, reset } from "./scene";
 let g = start(),
   sel = -1,
   mode = "home",
@@ -115,6 +116,8 @@ function modal() {
             "<h2>● → ◌　　● ↷ ● ◌</h2>" +
             t("走到相鄰空格，或跳過一顆棋。選綠色終點可連跳。") +
             "<p>" +
+            t("營區底色代表起點，對面同色旗幟代表目標。") +
+            "</p><p>" +
             t("長按放大，滑動選棋，放開確認。拖曳旋轉，雙指縮放，雙擊重置。") +
             "</p>";
   return (
@@ -132,6 +135,7 @@ function name(i) {
   return i ? "CPU " + i + " · " + t(names[levels[i]]) : t("你");
 }
 function render() {
+  const colors = palettes[pref.theme];
   let scroll = ui.querySelector(".shade article, .lobby")?.scrollTop || 0;
   let home = mode === "home",
     setup = mode === "setup";
@@ -220,7 +224,8 @@ function render() {
                   (_, i) =>
                     '<p style="color:' +
                     colors[i] +
-                    '">● ' +
+                    '">' +
+                    ["● ", "▲ ", "■ "][i] +
                     name(i) +
                     "　" +
                     (g.rank.includes(i)
