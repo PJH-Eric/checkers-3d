@@ -279,38 +279,6 @@ aside p span {
   z-index: 9999;
   backdrop-filter: blur(5px);
 }
-.shade article {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  line-height: 1.6;
-}
-.shade article > * {
-  flex-shrink: 0;
-}
-.shade article.help {
-  text-align: start;
-  text-wrap: pretty;
-}
-.help h2 {
-  text-align: center;
-}
-#close {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  align-self: end;
-  min-width: 44px;
-  padding: 4px;
-  font-size: 22px;
-}
-.settings button:not(#close) {
-  display: flex;
-  justify-content: space-between;
-}
-.settings button:not(#close, #defaults, #theme) {
-  text-align: left;
-}
 .lobby,
 main > article[data-result-image] {
   top: calc(var(--head) + (100dvh - var(--head) - var(--bottom)) / 2);
@@ -502,45 +470,6 @@ article:has(.result-share-dialog-layer:not([hidden])) {
 .lobby :is(.wide, #accept) {
   grid-column: 1/-1;
 }
-.settings button span {
-  pointer-events: none;
-}
-.settings button span:last-child {
-  color: var(--accent);
-  font-weight: 800;
-}
-body[data-theme="2"] .settings button span:last-child {
-  color: #82e4ff;
-}
-.settings button {
-  align-items: center;
-}
-.shade article.settings button {
-  line-height: 1.25;
-}
-.shade article.settings {
-  gap: 7px;
-}
-@media (min-width: 720px) and (min-height: 420px) {
-  .shade article.settings {
-    width: min(660px, 94%);
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .settings #close {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-  }
-  .settings #theme {
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .settings #defaults {
-    grid-column: 1/-1;
-  }
-}
 @media (max-height: 560px) and (orientation: landscape) and (max-width: 665px) {
   body[data-screen="play"] {
     --head: calc(var(--top) + 52px);
@@ -625,5 +554,223 @@ body[data-theme="2"] .settings button span:last-child {
     width: min(440px, 100vw - 148px);
     top: calc(var(--head) + (100dvh - var(--head) - var(--bottom)) / 2);
     max-height: calc(100dvh - var(--head) - var(--bottom));
+  }
+}
+.shade article {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 0;
+  line-height: 1.6;
+  overflow: hidden;
+}
+.modalTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px 10px 22px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 6%, var(--paper));
+}
+.modalTop h2 {
+  font-size: 21px;
+  line-height: 1.25;
+}
+.modalBody {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  scroll-padding: 16px;
+}
+.modalBody > * {
+  flex-shrink: 0;
+}
+.modalBody button {
+  width: 100%;
+}
+.help .modalBody {
+  text-align: start;
+  text-wrap: pretty;
+  line-break: strict;
+}
+.diagram {
+  text-align: center;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  font-size: 20px;
+  border-radius: 14px;
+  padding: 10px;
+}
+.settings .modalBody button {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  justify-content: space-between;
+  gap: 8px;
+  box-shadow: none;
+  padding: 9px 12px;
+  line-height: 1.25;
+}
+.settings .modalBody button > * {
+  pointer-events: none;
+}
+.settings .modalBody button span:last-child {
+  color: var(--muted);
+  font-weight: 800;
+}
+.settings #defaults {
+  grid-column: 1/-1;
+  justify-content: center;
+  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+}
+.settings [role="switch"] i {
+  width: 38px;
+  height: 22px;
+  flex: none;
+  padding: 3px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ink) 30%, var(--paper));
+}
+.settings [role="switch"] i::before {
+  content: "";
+  display: block;
+  background: white;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #24101540;
+}
+.settings [aria-checked="true"] i {
+  background: var(--accent);
+}
+.settings [aria-checked="true"] i::before {
+  transform: translateX(16px);
+}
+@media (min-width: 540px) {
+  .shade article.settings {
+    width: min(660px, 100% - 2 * var(--side));
+  }
+  .settings .modalBody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    grid-auto-rows: minmax(46px, auto);
+  }
+}
+@media (max-height: 560px) {
+  .shade .modalTop {
+    padding: 6px 10px 6px 16px;
+  }
+  .shade .modalBody {
+    padding: 10px;
+    gap: 7px;
+  }
+}
+button.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  width: 44px;
+  height: 44px;
+}
+.icon svg {
+  width: 21px;
+  height: 21px;
+  pointer-events: none;
+}
+main > nav,
+.home main > article {
+  isolation: isolate;
+}
+.home main > article small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.home main > article small::before,
+.home main > article small::after {
+  content: "";
+  height: 1px;
+  width: 12%;
+  background: currentColor;
+  opacity: 0.5;
+}
+.home main > article button {
+  box-shadow:
+    0 3px 0 var(--line),
+    0 6px 18px #41280d0d;
+}
+.home main > article button.primary {
+  background: linear-gradient(
+    165deg,
+    color-mix(in srgb, var(--accent), white 10%),
+    var(--accent)
+  );
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--accent), black 30%),
+    0 6px 16px #392f1a24;
+}
+.home main > article a {
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.home main > article a:hover {
+  text-decoration: underline;
+}
+main > header .turn {
+  font-weight: 700;
+}
+main > header b {
+  font-size: 19px;
+}
+#clock {
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 4px #2816070a;
+}
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 550px) {
+  .home main > article {
+    width: 46%;
+    left: 1.5%;
+  }
+  .home #stage {
+    left: 48%;
+  }
+  .home main > article button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
+  .home main > article h1 {
+    font-size: 22px;
+  }
+}
+@media (min-width: 750px) and (min-height: 650px) {
+  .home main > article button {
+    min-height: 52px;
+    font-size: 17px;
+  }
+  .home main > article {
+    gap: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
+@media (min-width: 760px) and (max-height: 560px) {
+  .shade article.settings {
+    width: min(880px, 100% - 2 * var(--side));
+  }
+  .settings .modalBody {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: minmax(44px, auto);
+    gap: 6px;
+    padding: 8px 12px;
   }
 }

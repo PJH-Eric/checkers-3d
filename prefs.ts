@@ -73,6 +73,13 @@ const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 悔棋|悔棋|Undo
 遊戲大廳|游戏大厅|Arcade
 設定|设置|Settings
+語言|语言|Language
+關閉|关闭|Close
+鏡頭回正|镜头回正|Reset view
+對局資訊|对局信息|Match details
+主題|主题|Theme
+聊天|聊天|Chat
+還沒有對局紀錄|还没有对局记录|No games yet
 胡桃木|胡桃木|Walnut
 糖果|糖果|Candy
 星空|星空|Cosmos

@@ -9,6 +9,15 @@ const browser = await chromium.launch({
   args: ["--enable-unsafe-swiftshader"],
 });
 const sizes = [
+  [320, 480],
+  [360, 800],
+  [480, 320],
+  [720, 480],
+  [800, 600],
+  [600, 600],
+  [912, 1368],
+  [1368, 912],
+  [1920, 1080],
   [320, 568],
   [568, 320],
   [375, 667],
@@ -61,6 +70,20 @@ try {
               (node.id || node.className || node.tagName) + " vertical",
             );
         }
+        for (const node of document.querySelectorAll(
+          "main>article>button,.hand button,.shade button,.turn,.hand small,.home h1, .hand [aria-live],.bots button",
+        )) {
+          if (!node.clientWidth) continue;
+          if (node.scrollWidth > node.clientWidth + 2)
+            problems.push("truncated " + node.id + " " + node.textContent);
+          if (
+            node.closest(".home") &&
+            node.tagName === "H1" &&
+            node.offsetHeight >
+              parseFloat(getComputedStyle(node).lineHeight) * 2 + 2
+          )
+            problems.push("title exceeds two lines");
+        }
         const b = bounds(el("#stage"));
         const h = el(".hand");
         if (h) {
@@ -79,8 +102,9 @@ try {
       for (const problem of issues)
         errors.add(screen + " " + lang + " " + width + " " + problem);
       if (
-        ((lang === 2 && width === 320) || (lang === 0 && width === 844)) &&
-        ["setup", "aim", "settings", "home"].includes(screen)
+        ((lang === 2 && width === 320) ||
+          (lang === 0 && [390, 844, 1024, 1440].includes(width))) &&
+        ["setup", "aim", "settings", "home", "play"].includes(screen)
       )
         await page.screenshot({
           path: "screens/" + screen + "-" + width + ".png",

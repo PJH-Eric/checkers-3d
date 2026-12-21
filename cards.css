@@ -110,7 +110,7 @@ html:not([lang="zh-Hant"]) .art {
   background: #087366;
   color: #fff;
 }
-@media (max-aspect-ratio: 3/2) {
+@media (aspect-ratio < 6/5) {
   body.has-hand {
     --tray: calc(var(--bottom) + clamp(116px, 19dvh, 172px));
   }
@@ -142,17 +142,17 @@ html:not([lang="zh-Hant"]) .art {
     width: min(292px, 100vw - 80px);
   }
 }
-@media (min-aspect-ratio: 3/2) {
+@media (aspect-ratio >= 6/5) {
   .has-hand #stage {
-    right: clamp(168px, 19vw, 256px);
-    left: clamp(90px, 14vw, 220px);
+    right: calc(var(--side) + clamp(158px, 17vw, 222px) + 8px);
+    left: clamp(12px, calc(50vw - 50dvh - 80px), 204px);
   }
   .hand {
-    top: 50%;
-    transform: translateY(-38%);
+    top: calc((100dvh + var(--head) - var(--bottom)) / 2);
+    transform: translateY(-50%);
     bottom: auto;
-    width: clamp(148px, 17vw, 222px);
-    --face: clamp(75px, calc(10vw - 4px), 119px);
+    width: clamp(158px, 17vw, 222px);
+    --face: clamp(78px, calc(10vw - 4px), 119px);
     gap: 8px;
     padding: 8px;
   }
@@ -170,12 +170,12 @@ html:not([lang="zh-Hant"]) .art {
     padding: 6px 8px;
   }
 }
-@media (min-aspect-ratio: 3/2) and (max-height: 460px) {
+@media (aspect-ratio >= 6/5) and (max-height: 460px) {
   .hand.aim {
     --face: 60px;
     font-size: 13px;
-    top: var(--head);
-    transform: none;
+    top: calc((100dvh + var(--head) - var(--bottom)) / 2);
+    transform: translateY(-50%);
   }
   .hand.aim button {
     font-size: 13px;
@@ -358,7 +358,7 @@ html:not([lang="zh-Hant"]) .art {
 .hand.aim [aria-live] {
   text-wrap: balance;
 }
-@media (min-aspect-ratio: 3/2) {
+@media (aspect-ratio >= 6/5) {
   .hand.aim {
     width: clamp(158px, 17vw, 222px);
     padding: 8px 4px;
@@ -388,7 +388,7 @@ html:not([lang="zh-Hant"]) .art {
     padding: 6px;
   }
 }
-@media (max-height: 400px) and (min-aspect-ratio: 3/2) {
+@media (max-height: 400px) and (aspect-ratio >= 6/5) {
   .hand.aim {
     flex-wrap: nowrap;
   }

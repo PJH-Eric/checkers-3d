@@ -80,9 +80,7 @@ function record(k, key) {
 }
 function medals() {
   return (
-    "<h2>" +
-    t("戰績") +
-    "</h2><p>" +
+    "<p>" +
     [
       records.some((x) => x.rank === 1) ? "★ " + t("首勝") : "",
       records.some((x) => x.long >= 4) ? "★ " + t("四連跳") : "",
@@ -105,63 +103,76 @@ const labels = {
   vol: "音效音量",
   chat: "大廳聊天",
 };
+let previousPopup = "";
 function modal() {
+  if (popup) previousPopup = popup;
   if (!popup) return "";
   let content =
     popup === "settings"
-      ? theme() +
+      ? btn(
+          "theme",
+          "<span>" +
+            t("主題") +
+            "</span><span>" +
+            t(themes[pref.theme]) +
+            "</span>",
+        ) +
         Object.entries(labels)
           .map(([k, v]) =>
-            btn(
-              k,
-              "<span>" +
+            typeof pref[k] === "boolean"
+              ? '<button id="' +
+                k +
+                '" role="switch" aria-checked="' +
+                pref[k] +
+                '">' +
                 t(v) +
-                "</span><span>" +
-                (typeof pref[k] === "boolean"
-                  ? pref[k]
-                    ? "●"
-                    : "○"
-                  : pref[k] + (k === "quality" ? 1 : 0)) +
-                "</span>",
-            ),
+                '<i aria-hidden="true"></i></button>'
+              : btn(
+                  k,
+                  "<span>" +
+                    t(v) +
+                    "</span><span>" +
+                    (pref[k] + (k === "quality" ? 1 : 0)) +
+                    "</span>",
+                ),
           )
           .join("") +
         btn("defaults", "恢復預設")
       : popup === "lang"
         ? ["繁體中文", "简体中文", "English"]
-            .map((v, i) => btn("lang" + i, v))
+            .map((v, i) => btn("lang" + i, v, pref.lang === i ? "primary" : ""))
             .join("")
         : popup === "records"
-          ? medals() +
-            records.filter((x) => x.rank === 1).length +
-            t("勝") +
-            " · " +
-            t("最長") +
-            " " +
-            Math.max(0, ...records.map((x) => x.long)) +
-            records
-              .slice(0, 20)
-              .map(
-                (x) =>
-                  "<p>#" +
-                  x.rank +
-                  " · " +
-                  x.steps +
-                  t("步") +
-                  " · " +
-                  x.long +
-                  t("跳") +
-                  "</p>",
-              )
-              .join("") +
-            btn("clear", "清除")
-          : "<h2>" +
-            t("怎麼玩") +
-            "</h2>" +
+          ? !records.length
+            ? t("還沒有對局紀錄")
+            : medals() +
+              records.filter((x) => x.rank === 1).length +
+              t("勝") +
+              " · " +
+              t("最長") +
+              " " +
+              Math.max(0, ...records.map((x) => x.long)) +
+              records
+                .slice(0, 20)
+                .map(
+                  (x) =>
+                    "<p>#" +
+                    x.rank +
+                    " · " +
+                    x.steps +
+                    t("步") +
+                    " · " +
+                    x.long +
+                    t("跳") +
+                    "</p>",
+                )
+                .join("") +
+              btn("clear", "清除")
+          : "<p>" +
             t("選自己的棋子，將全部 15 顆送到對面。") +
-            "<h2>● → ◌　　● ↷ ● ◌</h2>" +
+            '</p><div class="diagram">● → ◌　　● ↷ ● ◌</div><p>' +
             t("走到相鄰空格，或跳過一顆棋。選綠色終點可連跳。") +
-            "<p>" +
+            "</p><p>" +
             t("每局只能用一張卡，出卡後立即換手，不能悔回出卡前。") +
             "</p><p>" +
             t(
@@ -173,12 +184,51 @@ function modal() {
             t("長按放大，滑動選棋，放開確認。拖曳旋轉，雙指縮放，雙擊重置。") +
             "</p>";
   return (
-    '<div class=shade><article role="dialog" aria-modal="true" class="' +
+    '<div class=shade><article role="dialog" aria-labelledby="dialog-title" aria-modal="true" class="' +
     popup +
     '">' +
-    btn("close", "×") +
+    '<div class="modalTop"><h2 id="dialog-title">' +
+    t(
+      { settings: "設定", help: "怎麼玩", lang: "語言", records: "戰績" }[
+        popup
+      ],
+    ) +
+    "</h2>" +
+    icon("close") +
+    '</div><div class="modalBody">' +
     content +
-    "</article></div>"
+    "</div></article></div>"
+  );
+}
+const icons = {
+  exit: ["首頁", "M14.5 5 7.5 12l7 7"],
+  close: ["關閉", "M6 6l12 12M18 6 6 18"],
+  settings: [
+    "設定",
+    "M9 4l1-2h4l1 2 2 1 2-.3 2.3 3.8-1.6 2V13l1.6 2.4-2.3 3.8-2.4-.4-1.6 1.1-1 2.1h-4l-1-2.1-1.7-1.1-2.3.4-2.3-3.8L4.2 13v-2.5l-1.5-2L5 4.7 7.4 5Z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0",
+  ],
+  reset: [
+    "鏡頭回正",
+    "M12 2v5m0 10v5M2 12h5m10 0h5M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
+  ],
+  panel: ["對局資訊", "M3 4h18v16H3zM10 4v16M6 8h1m-1 4h1m-1 4h1"],
+  toggleChat: [
+    "聊天",
+    "M4 4h16q2 0 2 2v10q0 2-2 2H9l-5 4v-4q-2 0-2-2V6q0-2 2-2zM7 9h10M7 13h6",
+  ],
+};
+function icon(id: keyof typeof icons) {
+  const [key, path] = icons[id];
+  return (
+    '<button class="icon" id="' +
+    id +
+    '" title="' +
+    t(key) +
+    '" aria-label="' +
+    t(key) +
+    '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' +
+    path +
+    '"/></svg></button>'
   );
 }
 const btn = (id, label, cls = "") =>
@@ -200,7 +250,8 @@ function render() {
     casting = false;
   }
   const colors = palettes[pref.theme];
-  let scroll = ui.querySelector(".shade article, .lobby")?.scrollTop || 0;
+  const scrollTarget = popup ? ".shade ." + popup + " .modalBody" : ".lobby";
+  let scroll = ui.querySelector(scrollTarget)?.scrollTop || 0;
   let home = mode === "home",
     setup = mode === "setup";
   document.body.classList.toggle("home", home || setup);
@@ -270,7 +321,7 @@ function render() {
               btn("exit", "首頁") +
               "<div data-result-share></div></article>"
             : "<header>" +
-              btn("exit", "‹") +
+              icon("exit") +
               '<b style="color:' +
               colors[g.turn] +
               '">◉</b><span class="turn">' +
@@ -286,8 +337,8 @@ function render() {
                     ? "<span class=timeout>" + t("逾時代走") + "</span>"
                     : "")
                 : btn("undo", "悔棋")) +
-              btn("reset", "◎") +
-              btn("panel", "☰") +
+              icon("reset") +
+              icon("panel") +
               "</header><aside " +
               (panel ? "" : "hidden") +
               ">" +
@@ -328,10 +379,10 @@ function render() {
     "<nav>" +
     (online && mode === "play" ? "<small id=lag>" + lag + " ms</small>" : "") +
     btn("lang", ["繁", "简", "EN"][pref.lang]) +
-    btn("settings", "⚙") +
+    icon("settings") +
     "</nav>" +
     modal();
-  if (focus?.tagName === "INPUT") {
+  if (!popup && focus?.tagName === "INPUT") {
     let el = document.getElementById(focus.id) as HTMLInputElement;
     if (el) {
       el.focus();
@@ -339,8 +390,20 @@ function render() {
       el.setSelectionRange(pos, pos);
     }
   }
-  let box = ui.querySelector(".shade article, .lobby");
+  let box = ui.querySelector(scrollTarget);
   if (box) box.scrollTop = scroll;
+  if (popup) {
+    for (const child of ui.children)
+      if (child instanceof HTMLElement && !child.classList.contains("shade"))
+        child.inert = true;
+    const next =
+      (focus?.closest(".modalBody")
+        ? document.getElementById(focus.id)
+        : null) || ui.querySelector<HTMLElement>("#close");
+    next?.focus({ preventScroll: true });
+  }
+  if (!popup && focus?.id === "close")
+    document.getElementById(previousPopup)?.focus({ preventScroll: true });
   if (chat.isEnabled() !== pref.chat) chat.setEnabled(pref.chat);
   chat.refresh();
   document
@@ -535,6 +598,21 @@ document.onkeydown = (e) => {
     return;
   }
   if (popup) {
+    if (e.key === "Tab") {
+      const buttons = Array.from(
+        ui.querySelectorAll<HTMLButtonElement>(".shade button"),
+      );
+      const current = buttons.indexOf(
+        document.activeElement as HTMLButtonElement,
+      );
+      if (
+        (current === 0 && e.shiftKey) ||
+        (current === buttons.length - 1 && !e.shiftKey)
+      ) {
+        e.preventDefault();
+        buttons[e.shiftKey ? buttons.length - 1 : 0].focus();
+      }
+    }
     if (e.key === "Escape") action("close");
     return;
   }
@@ -845,7 +923,7 @@ function net(id) {
 function networkView() {
   let top =
     "<header>" +
-    btn("exit", "‹") +
+    icon("exit") +
     " <span id=lag>" +
     lag +
     " ms</span> " +
@@ -944,7 +1022,7 @@ function roomChat() {
         btn("say", "送出") +
         btn("gg", "好棋")
       : "") +
-    btn("toggleChat", "☵") +
+    icon("toggleChat") +
     "</footer>"
   );
 }
