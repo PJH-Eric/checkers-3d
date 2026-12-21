@@ -1,0 +1,1 @@
+{"name":"checkers-3d","private":true,"type":"module","scripts":{"dev":"vite --port 3110 --strictPort","build":"vite build --base=./","server":"node server.ts","test":"node tests.ts"},"dependencies":{"@types/three":"^0.187.0","@types/ws":"^8.18.2","playwright":"^1.66.0","prettier":"^3.10.3","three":"^0.188.0","typescript":"^7.1.2","vite":"^8.4.5","ws":"^8.23.4"}}
