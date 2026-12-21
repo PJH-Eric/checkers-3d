@@ -33,6 +33,8 @@ export function start(n = 2) {
     b: cells.map((c) => seats.indexOf(c.camp)),
     turn: 0,
     count: 0,
+    spent: seats.map(() => null as Card | null),
+    effect: null as { card: Card; by: number; owner: number } | null,
     recent: seats.map(() => [] as number[]),
     rank: [] as number[],
     stats: seats.map(() => ({ steps: 0, jumps: 0, long: 0, time: 0 })),
@@ -83,22 +85,65 @@ export function remaining(g: Game, t: number) {
     0,
   );
 }
+export const CARD_MS = 2200;
+export type Card = "rabbit" | "turtle";
+export function cardSources(g: Game, card: Card) {
+  if (
+    g.turn < 0 ||
+    g.spent[g.turn] ||
+    !(card === "rabbit" || card === "turtle")
+  )
+    return [];
+  return g.b.flatMap((owner, i) =>
+    owner >= 0 &&
+    !g.rank.includes(owner) &&
+    (card === "rabbit" ? owner === g.turn : owner !== g.turn)
+      ? [i]
+      : [],
+  );
+}
+export function cardTargets(g: Game, card: Card, i: number) {
+  const out = new Map<number, number[]>();
+  if (!cardSources(g, card).includes(i)) return out;
+  cells.forEach(({ camp }, j) => {
+    const base = g.seats.indexOf(camp);
+    if (g.b[j] === -1 && (base < 0 || base === g.b[i])) out.set(j, [i, j]);
+  });
+  return out;
+}
+export function useCard(g: Game, card: Card, i: number, j: number, ms = 0) {
+  if (!cardTargets(g, card, i).has(j)) return false;
+  g.spent[g.turn] = card;
+  g.effect = { card, by: g.turn, owner: g.b[i] };
+  return finish(g, i, j, [i, j], 0, ms);
+}
 export function play(g: Game, i: number, j: number, ms = 0) {
   if (g.turn < 0 || g.b[i] !== g.turn) return false;
   let p = paths(g.b, i).get(j);
   if (!p) return false;
-  let t = g.turn,
+  g.effect = null;
+  return finish(g, i, j, p, near[i].includes(j) ? 0 : p.length - 1, ms);
+}
+function finish(
+  g: Game,
+  i: number,
+  j: number,
+  p: number[],
+  h: number,
+  ms: number,
+) {
+  const t = g.turn,
     a = g.stats[t],
-    h = near[i].includes(j) ? 0 : p.length - 1;
+    owner = g.b[i];
   g.recent[t] = [i, ...g.recent[t].slice(0, 7)];
   g.b[i] = -1;
-  g.b[j] = t;
+  g.b[j] = owner;
   g.last = p;
   a.steps++;
   a.time += ms;
   a.jumps += h;
   a.long = Math.max(h, a.long);
-  if (!remaining(g, t)) g.rank.push(t);
+  if (!remaining(g, owner)) g.rank.push(owner);
   let active = g.stats.map((_, k) => k).filter((k) => !g.rank.includes(k));
   if (++g.count < 400 && active.length > 1)
     for (let _ of g.stats) {

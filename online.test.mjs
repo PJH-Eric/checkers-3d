@@ -51,6 +51,36 @@ try {
   a.go("move", { i: 0, j: 1, count: 0 });
   await wait(() => a.error && c.error);
   await wait(() => c.room.auto, 20000);
+  const snapshot = c.room.g;
+  assert.deepEqual(snapshot.spent, [null, null]);
+  const first = {
+    count: 1,
+    i: snapshot.b.indexOf(1),
+    j: snapshot.b.indexOf(-1),
+    card: "rabbit",
+  };
+  c.error = a.error = null;
+  c.go("move", first);
+  a.go("move", first);
+  await wait(() => c.error && a.error);
+  assert.equal(c.room.g.count, 1);
+  b.go("move", first);
+  await wait(() => c.room.g.count === 2);
+  assert.equal(c.room.g.effect.card, "rabbit");
+  const second = { count: 2, i: first.j, j: first.i, card: "turtle" };
+  a.error = null;
+  a.go("move", second);
+  await wait(() => a.error);
+  await sleep(2250);
+  a.go("move", second);
+  await wait(() => c.room.g.count === 3);
+  assert.deepEqual(c.room.g.spent, ["turtle", "rabbit"]);
+  assert.equal(c.room.g.b[first.i], 1);
+  await sleep(2250);
+  b.error = null;
+  b.go("move", { ...first, count: 3 });
+  await wait(() => b.error);
+  assert.equal(c.room.g.count, 3);
   while (c.room.g.turn >= 0) {
     let g = c.room.g,
       p = choose(g, 3);

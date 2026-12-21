@@ -1,7 +1,8 @@
 import { WebSocketServer } from "ws";
 import { createServer } from "node:http";
 import { randomUUID as uuid } from "node:crypto";
-import { start, play } from "./shared/game.ts";
+import { decide } from "./shared/items.ts";
+import { start, play, useCard, CARD_MS, type Card } from "./shared/game.ts";
 import { choose, names } from "./shared/ai.ts";
 import lobby from "./lobby.cjs";
 const http = createServer((req, res) => res.end("OK"));
@@ -89,15 +90,17 @@ const bot = (level) => ({ level, name: "CPU", ready: true });
 function issue() {
   return { join: uuid(), watch: uuid(), expires: Date.now() + 3600000 };
 }
-function advance(r, i, j, auto = false) {
+function advance(r, i, j, auto = false, card?: Card) {
   if (
     !Number.isInteger(i) ||
     !Number.isInteger(j) ||
-    !play(r.g, i, j, Date.now() - r.at)
+    !(card === undefined
+      ? play(r.g, i, j, Date.now() - r.at)
+      : useCard(r.g, card, i, j, Date.now() - r.at))
   )
     return false;
   r.auto = auto;
-  r.at = Date.now();
+  r.at = Date.now() + (card ? CARD_MS : 0);
   return true;
 }
 function handle(c, m) {
@@ -199,7 +202,7 @@ function handle(c, m) {
     r.g.turn !== i ||
     Date.now() < r.at ||
     m.count !== r.g.count ||
-    !advance(r, m.i, m.j)
+    !advance(r, m.i, m.j, false, m.card)
   )
     return send(c, { error: "illegal" });
   sync();
@@ -253,8 +256,13 @@ setInterval(() => {
       Date.now() - r.at >=
       (cpu ? 630 : r.limit ? r.limit * 1000 : Infinity)
     ) {
-      let p = choose(g, cpu ? s.level : 1);
-      advance(r, p[0], p.at(-1), !cpu);
+      if (cpu && !s.takeover) {
+        const a = decide(g, s.level);
+        advance(r, a.i, a.j, false, a.card);
+      } else {
+        let p = choose(g, cpu ? s.level : 1);
+        advance(r, p[0], p.at(-1), !cpu);
+      }
       dirty = true;
     }
   }
