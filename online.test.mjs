@@ -1,0 +1,38 @@
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import assert from 'node:assert/strict'
+import {choose} from './shared/ai.ts'
+import {setTimeout as sleep} from 'node:timers/promises'
+let server=spawn(process.execPath,['server.ts'],{env:{...process.env,PORT:'0'},stdio:['ignore','pipe','inherit']})
+try{
+let port=String((await once(server.stdout,'data'))[0]).trim()
+async function client(){
+let c=new WebSocket('ws://127.0.0.1:'+port)
+c.onmessage=e=>Object.assign(c,JSON.parse(e.data))
+await once(c,'open')
+c.go=(a,m={})=>c.send(JSON.stringify({a,...m}))
+return c}
+async function wait(fn,ms=3000){let end=Date.now()+ms;while(!fn()){if(Date.now()>end)throw Error(String(fn));await sleep(5)}}
+let a=await client(),b=await client(),c=await client()
+a.go('create',{limit:15});await wait(()=>a.room)
+let {id,tokens}=a.room
+a.go('revoke');await wait(()=>a.room.tokens.join!==tokens.join)
+b.go('join',{id,token:tokens.join});await wait(()=>b.error==='expired')
+b.go('join',{id});c.go('watch',{id});await wait(()=>b.room&&c.room)
+assert.equal(c.room.me,-1)
+let key=b.key;b.close();await wait(()=>a.room.seats[1].offline)
+b=await client();b.go('resume',{key});await wait(()=>b.room);assert.equal(b.room.me,1)
+a.go('ready');b.go('ready');await wait(()=>c.room.g)
+c.go('move');a.go('move',{i:0,j:1,count:0});await wait(()=>a.error&&c.error)
+await wait(()=>c.room.auto,20000)
+while(c.room.g.turn>=0){
+let g=c.room.g,p=choose(g,3)
+;[a,b][g.turn].go('move',{i:p[0],j:p.at(-1),count:g.count})
+await wait(()=>c.room.g.count>g.count)}
+await wait(()=>a.room.g.turn<0&&b.room.g.turn<0)
+assert.deepEqual(a.room.g,b.room.g);assert.deepEqual(a.room.g,c.room.g)
+console.log('sync',c.room.g.count)
+a.go('again');await wait(()=>!b.room.g)
+a.go('leave');b.go('leave');await wait(()=>c.error==='closed')
+console.log('closed')
+}finally{server.kill()}

@@ -45,7 +45,29 @@ const dict=`3D 跳棋|3D 跳棋|3D Chinese Checkers
 拖曳旋轉，雙指縮放，雙擊重置。|拖动旋转，双指缩放，双击重置。|Drag to orbit, pinch to zoom, double tap to reset.
 戰績|战绩|Records
 勝|胜| wins
-清除|清除|Clear`
+清除|清除|Clear
+加入|加入|Join
+連線中|连接中|Connecting
+重新連線中|重新连接中|Reconnecting
+等待中|等待中|Waiting
+對局中|对局中|Playing
+觀戰|观战|Watch
+房名|房名|Room name
+開房|开房|Create
+快速加入|快速加入|Quick join
+邀請|邀请|Invite
+觀戰連結|观战链接|Spectator link
+撤銷重發|撤销重发|Renew links
+準備好|准备好|Ready
+離開房間|离开房间|Leave room
+好棋|好棋|Nice move
+送出|发送|Send
+逾時代走|超时代走|Auto move
+已複製|已复制|Copied
+複製失敗|复制失败|Copy failed
+closed|房间关闭|Room closed
+expired|已过期|Expired
+illegal|无效操作|Invalid move`
 export function t(s){return dict.split('\n').find(x=>x.startsWith(s+'|'))?.split('|')[pref.lang]||s}
 let audio,beat=0
 document.addEventListener('pointerdown',()=>{audio??=new AudioContext();audio.resume()})
@@ -55,3 +77,4 @@ let o=audio.createOscillator(),a=audio.createGain(),now=audio.currentTime
 o.type=['sine','triangle','sine','triangle'][pref.theme];o.frequency.value=f
 a.gain.value=(bgm?pref.mvol:pref.vol)*.025;a.gain.exponentialRampToValueAtTime(.0001,now+(bgm?1.4:.19));o.connect(a).connect(audio.destination);o.start();o.stop(now+1.5)}
 setInterval(()=>sound([[220,330,392,494,440,330,294,247],[523,659,784,880,784,659,587,392],[147,220,277,330,440,330,277,220],[196,294,392,494,587,494,440,294]][pref.theme][beat++%8],true),480)
+

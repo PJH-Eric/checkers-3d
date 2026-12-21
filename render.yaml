@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: checkers-3d
+    runtime: node
+    region: singapore
+    buildCommand: npm ci
+    startCommand: node server.ts
+    envVars:
+      - key: NODE_VERSION
+        value: "26"
