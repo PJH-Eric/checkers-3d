@@ -1,138 +1,791 @@
-import './style.css'
-import {start,play,remaining,paths} from './shared/game'
-import {paint,input,reset,colors} from './scene'
-let g=start(),sel=-1,mode='home',since=0,n=2,levels=[0,1,2],stack=[],worker:Worker,count=0,cursor=-1
-const ui=document.querySelector('main')
-import {pref,defaults,t,read,save,sound} from './prefs'
-let popup='',records=read('records',[])
-if(!Array.isArray(records))records=[]
-const themes=['胡桃木','糖果','星空','大理石']
-const theme=()=>btn('theme',themes[pref.theme])
-const labels={quality:'畫質',hints:'落子提示',assist:'色彩輔助',quiet:'減少動態',rotate:'自動轉向',vibrate:'震動',music:'背景音樂',mvol:'音樂音量',fx:'音效',vol:'音效音量',chat:'大廳聊天'}
-function modal(){
-if(!popup)return ''
-let content=popup==='settings'?theme()+Object.entries(labels).map(([k,v])=>btn(k,t(v)+'　'+(typeof pref[k]==='boolean'?pref[k]?'●':'○':pref[k]+(k==='quality'?1:0)))).join('')+btn('defaults','恢復預設'):popup==='lang'?['繁體中文','简体中文','English'].map((v,i)=>btn('lang'+i,v)).join(''):popup==='records'?records.filter(x=>x.rank===1).length+t('勝')+' · '+t('最長')+' '+Math.max(0,...records.map(x=>x.long))+records.slice(0,20).map(x=>'<p>#'+x.rank+' · '+x.steps+t('步')+' · '+x.long+t('跳')+'</p>').join('')+btn('clear','清除'):'<h2>'+t('怎麼玩')+'</h2>'+t('選自己的棋子，將全部 15 顆送到對面。')+'<h2>● → ◌　　● ↷ ● ◌</h2>'+t('走到相鄰空格，或跳過一顆棋。選綠色終點可連跳。')+'<p>'+t('拖曳旋轉，雙指縮放，雙擊重置。')+'</p>'
-return '<div class=shade><article>'+btn('close','×')+content+'</article></div>'}
-const btn=(id,label,cls='')=>'<button id="'+id+'" class="'+cls+'">'+t(label)+'</button>'
-const names=['幼幼班','簡單','普通','困難']
-function name(i){if(online&&room)return esc(room.seats[i]?.name)+' P'+(i+1);return i?'CPU '+i+' · '+t(names[levels[i]]):t('你')}
-function render(){
-let home=mode==='home',setup=mode==='setup'
-document.body.classList.toggle('home',home||setup)
-let view=mode==='lobby'?networkView():home?'<article><small>✦　CHINESE CHECKERS</small><h1>'+t('3D 跳棋')+'</h1>'+btn('solo','一個人玩','primary')+btn('online','跟別人玩')+btn('help','怎麼玩')+btn('records','戰績')+'<a href="https://pjh-eric.github.io/game-lobby/">‹ '+t('遊戲大廳')+'</a>'+'</article>':setup?'<article><h2>'+t('單機設定')+'</h2>'+theme()+btn('num',n+' P')+levels.slice(1,n).map((l,k)=>btn('level'+(k+1),'CPU '+(k+1)+' · '+t(names[l]))).join('')+btn('start','開始','primary')+btn('exit','首頁')+'</article>':g.turn<0?'<article data-result-image><h2>'+t('對局結果')+'</h2>'+g.rank.map((k,i)=>'<p>#'+(i+1)+'　'+name(k)+'<br>'+g.stats[k].steps+t('步')+' · '+g.stats[k].jumps+t('跳')+' · '+t('最長')+' '+g.stats[k].long+' · '+Math.round(g.stats[k].time/1000)+'s</p>').join('')+(online?(room.me>=0?btn('again','回到房間'):'')+btn('leave','離開房間'):btn('start','再來一局','primary')+btn('solo','回到房間'))+btn('exit','首頁')+'<div data-result-share></div></article>':'<header>'+btn('exit','‹')+t('輪到')+' '+name(g.turn)+(online?'<span id=clock></span>'+(room.auto?t('逾時代走'):''):btn('undo','悔棋'))+btn('reset','◎')+'</header><aside>'+g.seats.map((_,i)=>'<p style="color:'+colors[i]+'">● '+name(i)+'　'+remaining(g,i)+'</p>').join('')+'</aside>'+(count?'<strong>'+count+'</strong>':'')
-document.documentElement.lang=['zh-Hant','zh-Hans','en'][pref.lang];document.title=t('3D 跳棋')
-document.body.dataset.theme=String(pref.theme)
-let focus=document.activeElement as HTMLInputElement,draft=focus?.value,pos=focus?.selectionStart
-ui.innerHTML=view+(online&&room?roomChat():'')+'<nav>'+btn('lang',['繁','简','EN'][pref.lang])+btn('settings','⚙')+'</nav>'+modal()
-if(focus?.tagName==='INPUT'){let el=document.getElementById(focus.id) as HTMLInputElement;if(el){el.focus();el.value=draft;el.setSelectionRange(pos,pos)}}
-chat.setEnabled(pref.chat);chat.refresh()
-paint(g,sel,pref.hints,home||setup,cursor)
+import "./style.css";
+import { choose } from "./shared/ai";
+import { start, play, remaining, paths } from "./shared/game";
+import { paint, input, reset, colors } from "./scene";
+let g = start(),
+  sel = -1,
+  mode = "home",
+  since = 0,
+  n = 2,
+  levels = [0, 1, 2],
+  stack = [],
+  worker: Worker,
+  count = 0,
+  cursor = -1;
+const ui = document.querySelector("main");
+import { pref, defaults, t, read, save, sound } from "./prefs";
+let panel = innerWidth > 1000,
+  popup = "",
+  records = read("records", []);
+if (!Array.isArray(records)) records = [];
+records = records.filter(
+  (x) => x && [x.steps, x.rank, x.long].every(Number.isFinite),
+);
+function record(k, key) {
+  if (k < 0 || records.some((r) => r.key === key)) return;
+  records.unshift({
+    ...g.stats[k],
+    rank: g.rank.indexOf(k) + 1,
+    key,
+    players: g.seats.length,
+    online,
+  });
+  save("records", records);
+  sound(880);
 }
-function turn(){
-if(g.turn===-1){records.unshift({...g.stats[0],rank:g.rank.indexOf(0)+1});save('records',records);sound(880)}
-if(!g.turn){sound(550);if(pref.vibrate)navigator.vibrate?.(30)}
-since=Date.now();sel=cursor=-1;render()
-if(g.turn>0){
-let old=g;worker=new Worker(new URL('./worker.ts',import.meta.url),{type:'module'})
-worker.onmessage=({data:p})=>{worker.terminate();setTimeout(()=>{if(old===g)move(p[0],p.at(-1))},Math.max(0,470-Date.now()+since))}
-worker.postMessage({g,level:levels[g.turn]})}}
-function action(id){
-if(net(id))return
-if(['settings','lang','records','help'].includes(id))popup=id
-if(id==='close')popup=''
-if(id==='clear'){records=[];save('records',[])}
-if(/^lang\d/.test(id)){pref.lang=+id.at(-1);popup=''}
-if(id==='defaults')Object.assign(pref,defaults)
-if(id==='theme'||Object.hasOwn(labels,id))pref[id]=typeof pref[id]==='boolean'?!pref[id]:(pref[id]+1)%(id==='quality'?3:id==='theme'?4:6)
-save('prefs',pref)
-if(id==='reset')return reset(online?g.seats[room?.me]||0:0)
-if(id==='undo'&&stack.length&&!count&&g.turn>=0){worker?.terminate();g=stack.pop();return turn()}
-if(id==='num')n=5-n
-if(id.startsWith('level')){let k=+id.slice(-1);levels[k]=(levels[k]+1)%4}
-if(['exit','solo','start'].includes(id)){
-worker?.terminate();mode=id==='exit'?'home':id==='solo'?'setup':'play';g=start(mode==='home'?2:n);stack=[];sel=cursor=-1;count=0;reset()
-if(mode==='play'){count=3;let old=g;let timer=setInterval(()=>{if(old!==g)return clearInterval(timer)
-sound(330);if(--count)render();else{clearInterval(timer);turn()}},1000)}
+function medals() {
+  return (
+    "<h2>" +
+    t("戰績") +
+    "</h2><p>" +
+    [
+      records.some((x) => x.rank === 1) ? "★ " + t("首勝") : "",
+      records.some((x) => x.long >= 4) ? "★ " + t("四連跳") : "",
+    ].join(" ") +
+    "</p>"
+  );
 }
-render()}
-ui.onclick=e=>{let id=(e.target as HTMLElement).id;if(id)action(id)}
-function move(i,j){
-if(online){send({a:'move',i,j,count:g.count});return}
-if(!g.turn)stack.push(structuredClone(g))
-if(play(g,i,j,Date.now()-since))turn()}
-function pick(j){
-if(mode!=='play'||g.turn!==(online?room?.me:0)||g.turn<0||count)return
-if(sel>=0&&paths(g.b,sel).has(j))move(sel,j)
-else{sound();sel=j!==sel&&g.b[j]===g.turn?j:-1;render()}}
-input(pick)
-document.ondblclick=()=>reset()
-document.onkeydown=e=>{
-if((e.target as HTMLElement).tagName==='INPUT'){if(e.key==='Enter'&&(e.target as HTMLElement).id==='msg')net('say');return}
-if(popup){if(e.key==='Escape')action('close');return}
-if(mode!=='play'||count||g.turn<0)return
-if(e.key==='Escape')pick(-1)
-if(e.key==='u')action('undo')
-if(e.key==='r')reset()
-if(e.key.startsWith('Arrow')){let a=sel<0?g.b.flatMap((v,i)=>v===g.turn?[i]:[]):[...paths(g.b,sel).keys()]
-cursor=a[(a.indexOf(cursor)+(/Left|Up/.test(e.key)?-1:1)+a.length)%a.length];render()}
-if(e.key==='Enter'&&cursor>=0){e.preventDefault();pick(cursor);cursor=-1}}
-import {endpoint} from './config'
-let online=false,ws:WebSocket,room,rooms=[],nick=read('nick','Guest'),title='',limit=30,offset=0,lag=0,notice='',opened=false,invite=location.hash.slice(1).split('/'),session=''
-try{session=sessionStorage.starKey||''}catch{}
-function remember(key){session=key;try{sessionStorage.starKey=key}catch{}}
-function esc(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')}
-function send(m){if(ws?.readyState===1)ws.send(JSON.stringify(m))}
-const chat=(window as any).LobbyChat.create({game:'star',active:()=>online&&!room,lang:()=>['zh-TW','zh-CN','en'][pref.lang],getName:()=>nick,setName:v=>nick=v,join:name=>send({type:'lobbychat',op:'join',name}),leave:()=>send({type:'lobbychat',op:'leave'}),send:(text,name)=>send({type:'lobbychat',op:'send',name,text}),joinRoom:id=>net('join:'+id)})
-function connect(){
-online=true;mode='lobby';notice='連線中';render()
-let socket=ws=new WebSocket(endpoint)
-socket.onopen=()=>{if(socket!==ws)return;notice='';if(session&&!invite[0])send({a:'resume',key:session});chat.setConnected(true);render()}
-socket.onclose=()=>{if(socket!==ws)return;chat.setConnected(false);if(online){notice='重新連線中';render();setTimeout(()=>{if(online&&ws===socket)connect()},2200)}}
-socket.onmessage=e=>{
-if(socket!==ws||!online)return
-let m=JSON.parse(e.data)
-if(m.type==='lobbychat'){if(m.op==='msg')chat.add(m.msg);else if(m.op==='history')chat.history(m.history,m.online);else if(m.op==='online')chat.online(m.online);else chat.error(m.code);return}
-if(m.pong){lag=Date.now()-m.pong;return}
-if(m.key){remember(m.key);return}
-if(m.error){notice=m.error;if(m.error!=='illegal'){remember('');room=null;mode='lobby';count=0}}
-if(m.rooms){rooms=m.rooms;if(room){mode='lobby';room=null;remember('');count=0}}
-if(m.room){
-let old=room;room=m.room;notice='';offset=room.now-Date.now()
-if(!old){pref.theme=room.theme;invite=[];history.replaceState(null,'',location.pathname)}
-if(room.g){
-if(!old?.g||room.g.count!==g.count){sel=cursor=-1;sound(510)}
-g=room.g;mode='play';count=Math.max(0,Math.ceil((room.at-room.now)/1000))
-if(!old?.g&&pref.rotate)reset(g.seats[room.me]||0)
-}else{mode='lobby';count=0}
+const themes = ["胡桃木", "糖果", "星空", "大理石"];
+const theme = () => btn("theme", themes[pref.theme]);
+const labels = {
+  quality: "畫質",
+  hints: "落子提示",
+  assist: "色彩輔助",
+  quiet: "減少動態",
+  rotate: "自動轉向",
+  vibrate: "震動",
+  music: "背景音樂",
+  mvol: "音樂音量",
+  fx: "音效",
+  vol: "音效音量",
+  chat: "大廳聊天",
+};
+function modal() {
+  if (!popup) return "";
+  let content =
+    popup === "settings"
+      ? theme() +
+        Object.entries(labels)
+          .map(([k, v]) =>
+            btn(
+              k,
+              t(v) +
+                "　" +
+                (typeof pref[k] === "boolean"
+                  ? pref[k]
+                    ? "●"
+                    : "○"
+                  : pref[k] + (k === "quality" ? 1 : 0)),
+            ),
+          )
+          .join("") +
+        btn("defaults", "恢復預設")
+      : popup === "lang"
+        ? ["繁體中文", "简体中文", "English"]
+            .map((v, i) => btn("lang" + i, v))
+            .join("")
+        : popup === "records"
+          ? medals() +
+            records.filter((x) => x.rank === 1).length +
+            t("勝") +
+            " · " +
+            t("最長") +
+            " " +
+            Math.max(0, ...records.map((x) => x.long)) +
+            records
+              .slice(0, 20)
+              .map(
+                (x) =>
+                  "<p>#" +
+                  x.rank +
+                  " · " +
+                  x.steps +
+                  t("步") +
+                  " · " +
+                  x.long +
+                  t("跳") +
+                  "</p>",
+              )
+              .join("") +
+            btn("clear", "清除")
+          : "<h2>" +
+            t("怎麼玩") +
+            "</h2>" +
+            t("選自己的棋子，將全部 15 顆送到對面。") +
+            "<h2>● → ◌　　● ↷ ● ◌</h2>" +
+            t("走到相鄰空格，或跳過一顆棋。選綠色終點可連跳。") +
+            "<p>" +
+            t("拖曳旋轉，雙指縮放，雙擊重置。") +
+            "</p>";
+  return (
+    "<div class=shade><article>" +
+    btn("close", "×") +
+    content +
+    "</article></div>"
+  );
 }
-render()}}
-setInterval(()=>{if(online)send({a:'ping',time:Date.now()})},5000)
-setInterval(()=>{if(!online||!room?.g||g.turn<0)return
-let left=(room.at-Date.now()-offset)/1000,c=Math.max(0,Math.ceil(left))
-if(count!==c){count=c;sound();render()}
-let clock=document.querySelector('#clock')
-if(clock){let sec=Math.max(0,Math.ceil(left+room.limit));if(room.limit&&sec<=10&&clock.textContent!==sec+'s')sound(280);clock.textContent=room.limit?sec+'s':'∞'}},150)
-function net(id){
-let [a,k,level]=id.split(':')
-if(id==='online'){connect();return true}
-if(!online)return false
-if(a==='exit'){send({a:'leave'});online=false;ws.close();chat.setConnected(false);room=null;remember('');notice='';invite=[];history.replaceState(null,'',location.pathname);return false}
-if(a==='leave'){send({a});remember('');return true}
-if(a==='limit')limit=({0:15,15:30,30:60,60:0})[limit]
-if(a==='copy'){navigator.clipboard.writeText(location.href.split('#')[0]+'#'+room.id+'/'+k+'/'+room.tokens[k]).then(()=>{notice='已複製';render()}).catch(()=>{notice='複製失敗';render()})}
-if(a==='toggleChat')opened=!opened
-if(a==='say'||a==='gg'){let el=ui.querySelector('input#msg') as HTMLInputElement;send({a:'say',text:a==='gg'?t('好棋'):el.value});el.value='';return true}
-if(['quick','join','watch','create','ready','again','bot','revoke','accept'].includes(a)){
-save('nick',nick)
-send({a:a==='accept'?invite[1]:a,id:a==='accept'?invite[0]:k,token:a==='accept'?invite[2]:undefined,k:+k,level:+level,name:nick,n,limit,title,theme:pref.theme});return true}
-return false}
-function networkView(){
-let top='<header>'+btn('exit','‹')+' '+lag+' ms '+t(notice)+'</header>'
-if(!room)return top+'<article class="lobby"><h2>'+t('跟別人玩')+'</h2><input id=nick maxlength=16 value="'+esc(nick)+'">'+(invite[0]?btn('accept',t(invite[1]==='watch'?'觀戰':'加入')+' '+esc(invite[0]),'primary'):'')+btn('quick','快速加入','primary')+'<input id=title maxlength=24 placeholder="'+t('房名')+'" value="'+esc(title)+'">'+btn('num',n+' P')+btn('limit',limit?limit+'s':'∞')+theme()+btn('create','開房')+rooms.map(r=>'<p>'+esc(r.title)+' '+r.taken+'/'+r.n+' '+t(r.active?'對局中':'等待中')+'</p>'+(r.taken<r.n&&!r.active?btn('join:'+r.id,'加入'):'')+btn('watch:'+r.id,'觀戰')).join('')+'</article>'
-return top+'<article class=lobby><h2>'+esc(room.title)+'</h2>'+room.seats.map((s,i)=>'<p>P'+(i+1)+' '+(s?esc(s.name)+(s.ready?' ✓':'')+(s.offline?' ○':'')+(s.level!=null?' '+t(names[s.level]):''):'—')+'</p>'+(room.me===room.host&&(!s||s.level!=null)?names.map((v,k)=>btn('bot:'+i+':'+k,v)).join('')+btn('bot:'+i+':-1','×'):'')).join('')+(room.me>=0?btn('ready','準備好','primary'):t('觀戰'))+(room.tokens?btn('copy:join','邀請')+btn('copy:watch','觀戰連結')+btn('revoke','撤銷重發'):'')+btn('leave','離開房間')+'</article>'}
-function roomChat(){return '<footer>'+(opened?'<section>'+room.chat.map(esc).join('<br>')+'</section><input id=msg maxlength=80>'+btn('say','送出')+btn('gg','好棋'):'')+btn('toggleChat','☵')+'</footer>'}
-ui.oninput=e=>{let el=e.target as HTMLInputElement;if(el.id==='nick')nick=el.value;if(el.id==='title')title=el.value}
-if(invite[0]||session)connect()
+const btn = (id, label, cls = "") =>
+  '<button id="' + id + '" class="' + cls + '">' + t(label) + "</button>";
+const names = ["幼幼班", "簡單", "普通", "困難"];
+function name(i) {
+  if (online && room) return esc(room.seats[i]?.name) + " P" + (i + 1);
+  return i ? "CPU " + i + " · " + t(names[levels[i]]) : t("你");
+}
+function render() {
+  let scroll = ui.querySelector(".shade article, .lobby")?.scrollTop || 0;
+  let home = mode === "home",
+    setup = mode === "setup";
+  document.body.classList.toggle("home", home || setup);
+  let view =
+    mode === "lobby"
+      ? networkView()
+      : home
+        ? "<article><small>✦　CHINESE CHECKERS</small><h1>" +
+          t("3D 跳棋") +
+          "</h1>" +
+          btn("solo", "一個人玩", "primary") +
+          btn("online", "跟別人玩") +
+          btn("help", "怎麼玩") +
+          btn("records", "戰績") +
+          '<a href="https://pjh-eric.github.io/game-lobby/">‹ ' +
+          t("遊戲大廳") +
+          "</a>" +
+          "</article>"
+        : setup
+          ? "<article><h2>" +
+            t("單機設定") +
+            "</h2>" +
+            theme() +
+            btn("num", n + " P") +
+            levels
+              .slice(1, n)
+              .map((l, k) =>
+                btn("level" + (k + 1), "CPU " + (k + 1) + " · " + t(names[l])),
+              )
+              .join("") +
+            btn("start", "開始", "primary") +
+            btn("exit", "首頁") +
+            "</article>"
+          : g.turn < 0
+            ? "<article data-result-image><h2>" +
+              t("對局結果") +
+              "</h2>" +
+              g.rank
+                .map(
+                  (k, i) =>
+                    "<p>#" +
+                    (i + 1) +
+                    "　" +
+                    name(k) +
+                    "<br>" +
+                    g.stats[k].steps +
+                    t("步") +
+                    " · " +
+                    g.stats[k].jumps +
+                    t("跳") +
+                    " · " +
+                    t("最長") +
+                    " " +
+                    g.stats[k].long +
+                    " · " +
+                    Math.round(g.stats[k].time / 1000) +
+                    "s</p>",
+                )
+                .join("") +
+              (online
+                ? (room.me >= 0 ? btn("again", "回到房間") : "") +
+                  btn("leave", "離開房間")
+                : btn("start", "再來一局", "primary") +
+                  btn("solo", "回到房間")) +
+              btn("exit", "首頁") +
+              "<div data-result-share></div></article>"
+            : "<header>" +
+              btn("exit", "‹") +
+              '<b style="color:' +
+              colors[g.turn] +
+              '">◉</b> ' +
+              t("輪到") +
+              " " +
+              name(g.turn) +
+              (online
+                ? "<span id=clock></span>" + (room.auto ? t("逾時代走") : "")
+                : btn("undo", "悔棋")) +
+              btn("reset", "◎") +
+              btn("panel", "☰") +
+              "</header><aside " +
+              (panel ? "" : "hidden") +
+              ">" +
+              g.seats
+                .map(
+                  (_, i) =>
+                    '<p style="color:' +
+                    colors[i] +
+                    '">● ' +
+                    name(i) +
+                    "　" +
+                    (g.rank.includes(i)
+                      ? "#" + (g.rank.indexOf(i) + 1)
+                      : remaining(g, i)) +
+                    "</p>",
+                )
+                .join("") +
+              "</aside>" +
+              (count ? "<strong>" + count + "</strong>" : "");
+  document.documentElement.lang = ["zh-Hant", "zh-Hans", "en"][pref.lang];
+  document.title = t("3D 跳棋");
+  document.body.dataset.theme = String(pref.theme);
+  let focus = document.activeElement as HTMLInputElement,
+    draft = focus?.value,
+    pos = focus?.selectionStart;
+  ui.innerHTML =
+    view +
+    (online && room ? roomChat() : "") +
+    "<nav>" +
+    (online && mode === "play" ? "<small id=lag>" + lag + " ms</small>" : "") +
+    btn("lang", ["繁", "简", "EN"][pref.lang]) +
+    btn("settings", "⚙") +
+    "</nav>" +
+    modal();
+  if (focus?.tagName === "INPUT") {
+    let el = document.getElementById(focus.id) as HTMLInputElement;
+    if (el) {
+      el.focus();
+      el.value = draft;
+      el.setSelectionRange(pos, pos);
+    }
+  }
+  let box = ui.querySelector(".shade article, .lobby");
+  if (box) box.scrollTop = scroll;
+  if (chat.isEnabled() !== pref.chat) chat.setEnabled(pref.chat);
+  chat.refresh();
+  document
+    .querySelector("#stage")
+    .setAttribute("data-board", JSON.stringify(g.b));
+  paint(g, sel, pref.hints, home || setup, cursor);
+}
+function turn() {
+  if (g.turn === -1) {
+    record(0, "local" + Date.now());
+  }
+  if (!g.turn) {
+    sound(550);
+    if (pref.vibrate) navigator.vibrate?.(30);
+  }
+  since = Date.now();
+  sel = cursor = -1;
+  render();
+  if (g.turn > 0) {
+    let old = g;
+    worker = new Worker(new URL("./worker.ts", import.meta.url), {
+      type: "module",
+    });
+    const finishMove = (p: number[]) => {
+      if (old !== g) return;
+      worker.terminate();
+      setTimeout(
+        () => {
+          if (old === g) move(p[0], p.at(-1));
+        },
+        Math.max(
+          0,
+          Math.min(1450, Math.max(470, 220 * (g.last.length - 1) + 100)) -
+            Date.now() +
+            since,
+        ),
+      );
+    };
+    worker.onmessage = ({ data }) => finishMove(data);
+    worker.onerror = (event) => {
+      event.preventDefault();
+      if (old === g) finishMove(choose(g, levels[g.turn]));
+    };
+    worker.postMessage({ g, level: levels[g.turn] });
+  }
+}
+function action(id) {
+  if (id === "panel") panel = !panel;
+  if (net(id)) return;
+  if (["settings", "lang", "records", "help"].includes(id)) popup = id;
+  if (id === "close") popup = "";
+  if (id === "clear") {
+    records = [];
+    save("records", []);
+  }
+  if (/^lang\d/.test(id)) {
+    pref.lang = +id.at(-1);
+    popup = "";
+  }
+  if (id === "defaults") Object.assign(pref, defaults);
+  if (id === "theme" || Object.hasOwn(labels, id))
+    pref[id] =
+      typeof pref[id] === "boolean"
+        ? !pref[id]
+        : (pref[id] + 1) % (id === "quality" ? 3 : id === "theme" ? 4 : 6);
+  save("prefs", pref);
+  if (id === "reset") return reset(online ? g.seats[room?.me] || 0 : 0);
+  if (!online && id === "undo" && stack.length && !count && g.turn >= 0) {
+    worker?.terminate();
+    g = stack.pop();
+    return turn();
+  }
+  if (id === "num") n = 5 - n;
+  if (id.startsWith("level")) {
+    let k = +id.slice(-1);
+    levels[k] = (levels[k] + 1) % 4;
+  }
+  if (["exit", "solo", "start"].includes(id)) {
+    worker?.terminate();
+    mode = id === "exit" ? "home" : id === "solo" ? "setup" : "play";
+    g = start(mode === "home" ? 2 : n);
+    stack = [];
+    sel = cursor = -1;
+    count = 0;
+    reset();
+    if (mode === "play") {
+      count = 3;
+      let old = g;
+      let timer = setInterval(() => {
+        if (old !== g) return clearInterval(timer);
+        sound(330);
+        if (--count) render();
+        else {
+          clearInterval(timer);
+          turn();
+        }
+      }, 1000);
+    }
+  }
+  render();
+}
+ui.onclick = (e) => {
+  let id = (e.target as HTMLElement).id;
+  if (id) action(id);
+};
+function move(i, j) {
+  if (online) {
+    send({ a: "move", i, j, count: g.count });
+    return;
+  }
+  if (!g.turn) stack.push(structuredClone(g));
+  if (play(g, i, j, Date.now() - since)) turn();
+}
+function pick(j) {
+  if (
+    mode !== "play" ||
+    g.turn !== (online ? room?.me : 0) ||
+    g.turn < 0 ||
+    count
+  )
+    return;
+  if (sel >= 0 && paths(g.b, sel).has(j)) move(sel, j);
+  else {
+    sound();
+    sel = j !== sel && g.b[j] === g.turn ? j : -1;
+    render();
+  }
+}
+input(pick);
+document.ondblclick = (e) => {
+  if ((e.target as HTMLElement).tagName === "CANVAS") action("reset");
+};
+document.onkeydown = (e) => {
+  if ((e.target as HTMLElement)?.tagName === "INPUT") {
+    if (e.key === "Enter" && (e.target as HTMLElement).id === "msg") net("say");
+    return;
+  }
+  if (popup) {
+    if (e.key === "Escape") action("close");
+    return;
+  }
+  if (mode !== "play" || count || g.turn < 0) return;
+  if (e.key === "Escape") pick(-1);
+  if (e.key === "u") action("undo");
+  if (e.key === "r") action("reset");
+  if (e.key.startsWith("Arrow")) {
+    let a =
+      sel < 0
+        ? g.b.flatMap((v, i) => (v === g.turn ? [i] : []))
+        : [...paths(g.b, sel).keys()];
+    if (!a.length) return;
+    cursor =
+      a[
+        (a.indexOf(cursor) + (/Left|Up/.test(e.key) ? -1 : 1) + a.length) %
+          a.length
+      ];
+    render();
+  }
+  if (e.key === "Enter" && cursor >= 0) {
+    e.preventDefault();
+    pick(cursor);
+    cursor = -1;
+  }
+};
+import { endpoint } from "./config";
+let online = false,
+  ws: WebSocket,
+  room,
+  rooms = [],
+  nick = read("nick", "Guest"),
+  title = "",
+  limit = 30,
+  offset = 0,
+  lag = 0,
+  notice = "",
+  opened = false,
+  invite = location.hash.slice(1).split("/"),
+  session = "";
+try {
+  session = sessionStorage.starKey || "";
+} catch {}
+function remember(key) {
+  session = key;
+  try {
+    sessionStorage.starKey = key;
+  } catch {}
+}
+function esc(s) {
+  return String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;");
+}
+function send(m) {
+  if (ws?.readyState === 1) ws.send(JSON.stringify(m));
+}
+const chat = (window as any).LobbyChat.create({
+  game: "star",
+  active: () => online && !room,
+  lang: () => ["zh-TW", "zh-CN", "en"][pref.lang],
+  getName: () => nick,
+  setName: (v) => (nick = v),
+  join: (name) => send({ type: "lobbychat", op: "join", name }),
+  leave: () => send({ type: "lobbychat", op: "leave" }),
+  send: (text, name) => send({ type: "lobbychat", op: "send", name, text }),
+  joinRoom: (id) => net("join:" + id),
+});
+function connect() {
+  online = true;
+  mode = "lobby";
+  notice = "連線中";
+  render();
+  let socket = (ws = new WebSocket(endpoint));
+  socket.onopen = () => {
+    if (socket !== ws) return;
+    notice = "";
+    if (session && !invite[0]) send({ a: "resume", key: session });
+    chat.setConnected(true);
+    render();
+  };
+  socket.onclose = () => {
+    if (socket !== ws) return;
+    chat.setConnected(false);
+    if (online) {
+      notice = "重新連線中";
+      room = null;
+      mode = "lobby";
+      count = 0;
+      render();
+      setTimeout(() => {
+        if (online && ws === socket) connect();
+      }, 2200);
+    }
+  };
+  socket.onmessage = (e) => {
+    if (socket !== ws || !online) return;
+    let m = JSON.parse(e.data);
+    if (m.type === "lobbychat") {
+      if (m.op === "msg") chat.add(m.msg);
+      else if (m.op === "history") chat.history(m.history, m.online);
+      else if (m.op === "online") chat.online(m.online);
+      else chat.error(m.code);
+      return;
+    }
+    if (m.pong) {
+      lag = Date.now() - m.pong;
+      let el = document.querySelector("#lag");
+      if (el) el.textContent = lag + " ms";
+      return;
+    }
+    if (m.key) {
+      remember(m.key);
+      return;
+    }
+    if (m.error) {
+      notice = { closed: "房間已關閉", expired: "已失效", illegal: "無效操作" }[
+        m.error
+      ];
+      if (m.error !== "illegal") {
+        remember("");
+        room = null;
+        mode = "lobby";
+        count = 0;
+      }
+    }
+    if (m.rooms) {
+      rooms = m.rooms;
+      if (room) {
+        mode = "lobby";
+        room = null;
+        remember("");
+        count = 0;
+        g = start();
+        sel = -1;
+      }
+    }
+    if (m.room) {
+      let old = room;
+      room = m.room;
+      notice = "";
+      offset = room.now - Date.now();
+      if (!old) {
+        opened = false;
+        pref.theme = room.theme;
+        invite = [];
+        history.replaceState(null, "", location.pathname);
+      }
+      if (room.g) {
+        if (!old?.g || room.g.count !== g.count) {
+          sel = cursor = -1;
+          sound(510);
+          if (pref.vibrate && room.g.turn === room.me && room.me >= 0)
+            navigator.vibrate?.(30);
+        }
+        g = room.g;
+        if (g.turn === -1) record(room.me, room.id + room.at);
+        mode = "play";
+        count = Math.max(0, Math.ceil((room.at - room.now) / 1000));
+        if (!old?.g && pref.rotate) reset(g.seats[room.me] || 0);
+      } else {
+        mode = "lobby";
+        count = 0;
+      }
+    }
+    render();
+  };
+}
+setInterval(() => {
+  if (online) send({ a: "ping", time: Date.now() });
+}, 5000);
+setInterval(() => {
+  if (!online || !room?.g || g.turn < 0) return;
+  let left = (room.at - Date.now() - offset) / 1000,
+    c = Math.max(0, Math.ceil(left));
+  if (count !== c) {
+    count = c;
+    sound();
+    render();
+  }
+  let clock = document.querySelector("#clock");
+  if (clock) {
+    let sec = Math.max(0, Math.ceil(left + room.limit));
+    if (room.limit && sec <= 10 && clock.textContent !== sec + "s") sound(280);
+    clock.textContent = room.limit ? sec + "s" : "∞";
+  }
+}, 150);
+function net(id) {
+  let [a, k, level] = id.split(":");
+  if (id === "online") {
+    g = start();
+    connect();
+    return true;
+  }
+  if (!online) return false;
+  if (a === "exit") {
+    send({ a: "leave" });
+    online = false;
+    ws.close();
+    chat.setConnected(false);
+    room = null;
+    opened = false;
+    remember("");
+    notice = "";
+    invite = [];
+    history.replaceState(null, "", location.pathname);
+    return false;
+  }
+  if (a === "leave") {
+    send({ a });
+    remember("");
+    return true;
+  }
+  if (a === "limit") limit = { 0: 15, 15: 30, 30: 60, 60: 0 }[limit];
+  if (a === "copy") {
+    if (!navigator.clipboard) {
+      notice = "複製失敗";
+      render();
+      return true;
+    }
+    navigator.clipboard
+      .writeText(
+        location.href.split("#")[0] +
+          "#" +
+          room.id +
+          "/" +
+          k +
+          "/" +
+          room.tokens[k],
+      )
+      .then(() => {
+        notice = "已複製";
+        render();
+      })
+      .catch(() => {
+        notice = "複製失敗";
+        render();
+      });
+  }
+  if (a === "toggleChat") opened = !opened;
+  if (a === "say" || a === "gg") {
+    let el = ui.querySelector("input#msg") as HTMLInputElement;
+    send({ a: "say", text: a === "gg" ? t("好棋") : el.value });
+    el.value = "";
+    return true;
+  }
+  if (
+    [
+      "quick",
+      "join",
+      "watch",
+      "create",
+      "ready",
+      "again",
+      "bot",
+      "revoke",
+      "accept",
+    ].includes(a)
+  ) {
+    save("nick", nick);
+    send({
+      a: a === "accept" ? invite[1] : a,
+      id: a === "accept" ? invite[0] : k,
+      token: a === "accept" ? invite[2] : undefined,
+      k: +k,
+      level: +level,
+      name: nick,
+      n,
+      limit,
+      title,
+      theme: pref.theme,
+    });
+    return true;
+  }
+  return false;
+}
+function networkView() {
+  let top =
+    "<header>" +
+    btn("exit", "‹") +
+    " <span id=lag>" +
+    lag +
+    " ms</span> " +
+    t(notice) +
+    "</header>";
+  if (!room)
+    return (
+      top +
+      '<article class="lobby"><h2>' +
+      t("跟別人玩") +
+      '</h2><input id=nick maxlength=16 value="' +
+      esc(nick) +
+      '">' +
+      (invite[0]
+        ? btn(
+            "accept",
+            t(invite[1] === "watch" ? "觀戰" : "加入") + " " + esc(invite[0]),
+            "primary",
+          )
+        : "") +
+      btn("quick", "快速加入", "primary") +
+      '<input id=title maxlength=24 placeholder="' +
+      t("房名") +
+      '" value="' +
+      esc(title) +
+      '">' +
+      btn("num", n + " P") +
+      btn("limit", limit ? limit + "s" : "∞") +
+      theme() +
+      btn("create", "開房") +
+      rooms
+        .map(
+          (r) =>
+            "<p>" +
+            esc(r.title) +
+            " " +
+            r.taken +
+            "/" +
+            r.n +
+            " " +
+            t(r.active ? "對局中" : "等待中") +
+            "</p>" +
+            (r.taken < r.n && !r.active ? btn("join:" + r.id, "加入") : "") +
+            btn("watch:" + r.id, "觀戰"),
+        )
+        .join("") +
+      "</article>"
+    );
+  return (
+    top +
+    "<article class=lobby><h2>" +
+    esc(room.title) +
+    "</h2>" +
+    room.seats
+      .map(
+        (s, i) =>
+          "<p>P" +
+          (i + 1) +
+          " " +
+          (s
+            ? esc(s.name) +
+              (s.ready ? " ✓" : "") +
+              (s.offline ? " ○" : "") +
+              (s.level != null ? " " + t(names[s.level]) : "")
+            : "—") +
+          "</p>" +
+          (room.me === room.host && (!s || s.level != null)
+            ? names.map((v, k) => btn("bot:" + i + ":" + k, v)).join("") +
+              btn("bot:" + i + ":-1", "×")
+            : ""),
+      )
+      .join("") +
+    (room.me >= 0 ? btn("ready", "準備好", "primary") : t("觀戰")) +
+    (room.tokens
+      ? btn("copy:join", "邀請") +
+        btn("copy:watch", "觀戰連結") +
+        btn("revoke", "撤銷重發")
+      : "") +
+    btn("leave", "離開房間") +
+    "</article>"
+  );
+}
+function roomChat() {
+  return (
+    "<footer>" +
+    (opened
+      ? "<section>" +
+        room.chat.map(esc).join("<br>") +
+        "</section><input id=msg maxlength=80>" +
+        btn("say", "送出") +
+        btn("gg", "好棋")
+      : "") +
+    btn("toggleChat", "☵") +
+    "</footer>"
+  );
+}
+ui.oninput = (e) => {
+  let el = e.target as HTMLInputElement;
+  if (el.id === "nick") nick = el.value;
+  if (el.id === "title") title = el.value;
+};
+if (invite[0] || session) connect();
+else {
+  history.pushState({ home: true }, "", location.href);
+  window.onpopstate = () => {
+    if (popup || mode !== "home") {
+      history.pushState({ home: true }, "", location.href);
+      action(popup ? "close" : "exit");
+    } else location.assign("https://pjh-eric.github.io/game-lobby/");
+  };
+}
 
-render()
+render();
 

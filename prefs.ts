@@ -1,8 +1,44 @@
-export function read(k,d){try{return JSON.parse(localStorage.getItem('star1:'+k))??d}catch{return d}}
-export function save(k,v){try{localStorage.setItem('star1:'+k,JSON.stringify(v))}catch{}}
-export const defaults={lang:0,theme:0,quality:1,hints:true,assist:false,quiet:false,rotate:true,vibrate:true,music:false,fx:true,mvol:2,vol:3,chat:true}
-export const pref={...defaults,...read('prefs',{})}
-const dict=`3D 跳棋|3D 跳棋|3D Chinese Checkers
+export function read(k, d) {
+  try {
+    return JSON.parse(localStorage.getItem("star1:" + k)) ?? d;
+  } catch {
+    return d;
+  }
+}
+export function save(k, v) {
+  try {
+    localStorage.setItem("star1:" + k, JSON.stringify(v));
+  } catch {}
+}
+export const defaults = {
+  lang: 0,
+  theme: 0,
+  quality: 1,
+  hints: true,
+  assist: false,
+  quiet: false,
+  rotate: true,
+  vibrate: true,
+  music: false,
+  fx: true,
+  mvol: 2,
+  vol: 3,
+  chat: true,
+};
+export const pref = { ...defaults };
+const stored = read("prefs", {});
+for (const field of Object.keys(defaults)) {
+  const value = stored?.[field];
+  if (typeof defaults[field] === "boolean") {
+    if (typeof value === "boolean") pref[field] = value;
+  } else if (
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= ({ lang: 2, theme: 3, quality: 2 }[field] ?? 5)
+  )
+    pref[field] = value;
+}
+const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 幼幼班|幼幼班|Junior
 簡單|简单|Easy
 普通|普通|Normal
@@ -44,6 +80,8 @@ const dict=`3D 跳棋|3D 跳棋|3D Chinese Checkers
 走到相鄰空格，或跳過一顆棋。選綠色終點可連跳。|走到相邻空格，或跳过一颗棋。选绿色终点可连跳。|Step one space or hop over one piece. Green targets chain hops.
 拖曳旋轉，雙指縮放，雙擊重置。|拖动旋转，双指缩放，双击重置。|Drag to orbit, pinch to zoom, double tap to reset.
 戰績|战绩|Records
+首勝|首胜|First win
+四連跳|四连跳|Four hops
 勝|胜| wins
 清除|清除|Clear
 加入|加入|Join
@@ -65,16 +103,46 @@ const dict=`3D 跳棋|3D 跳棋|3D Chinese Checkers
 逾時代走|超时代走|Auto move
 已複製|已复制|Copied
 複製失敗|复制失败|Copy failed
-closed|房间关闭|Room closed
-expired|已过期|Expired
-illegal|无效操作|Invalid move`
-export function t(s){return dict.split('\n').find(x=>x.startsWith(s+'|'))?.split('|')[pref.lang]||s}
-let audio,beat=0
-document.addEventListener('pointerdown',()=>{audio??=new AudioContext();audio.resume()})
-export function sound(f=400,bgm=false){
-if(!audio||!(bgm?pref.music:pref.fx))return
-let o=audio.createOscillator(),a=audio.createGain(),now=audio.currentTime
-o.type=['sine','triangle','sine','triangle'][pref.theme];o.frequency.value=f
-a.gain.value=(bgm?pref.mvol:pref.vol)*.025;a.gain.exponentialRampToValueAtTime(.0001,now+(bgm?1.4:.19));o.connect(a).connect(audio.destination);o.start();o.stop(now+1.5)}
-setInterval(()=>sound([[220,330,392,494,440,330,294,247],[523,659,784,880,784,659,587,392],[147,220,277,330,440,330,277,220],[196,294,392,494,587,494,440,294]][pref.theme][beat++%8],true),480)
-
+房間已關閉|房间关闭|Room closed
+已失效|已过期|Expired
+無效操作|无效操作|Invalid move`;
+export function t(s) {
+  return (
+    dict
+      .split("\n")
+      .find((x) => x.startsWith(s + "|"))
+      ?.split("|")[pref.lang] || s
+  );
+}
+let audio,
+  beat = 0;
+document.addEventListener("pointerdown", () => {
+  audio ??= new AudioContext();
+  audio.resume();
+});
+export function sound(f = 400, bgm = false) {
+  if (!audio || !(bgm ? pref.music : pref.fx)) return;
+  let o = audio.createOscillator(),
+    a = audio.createGain(),
+    now = audio.currentTime;
+  o.type = ["sine", "triangle", "sine", "triangle"][pref.theme];
+  o.frequency.value = f;
+  a.gain.value = (bgm ? pref.mvol : pref.vol) * 0.025;
+  a.gain.exponentialRampToValueAtTime(0.0001, now + (bgm ? 1.4 : 0.19));
+  o.connect(a).connect(audio.destination);
+  o.start();
+  o.stop(now + 1.5);
+}
+setInterval(
+  () =>
+    sound(
+      [
+        [220, 330, 392, 494, 440, 330, 294, 247],
+        [523, 659, 784, 880, 784, 659, 587, 392],
+        [147, 220, 277, 330, 440, 330, 277, 220],
+        [196, 294, 392, 494, 587, 494, 440, 294],
+      ][pref.theme][beat++ % 8],
+      true,
+    ),
+  480,
+);

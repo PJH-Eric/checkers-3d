@@ -1,49 +1,125 @@
-export const cells=[]
-for(let q=-10;q<=10;q++)for(let r=-10;r<=10;r++){
-let s=-q-r,a=[r,-s,q,-r,s,-q]
-if(a.filter(x=>x>5).length<=1)cells.push({q,r,s,x:q+r/2,z:r*Math.sqrt(.75),camp:a.findIndex(x=>x>5)})
+export const cells = [];
+for (let q = -10; q <= 10; q++)
+  for (let r = -10; r <= 10; r++) {
+    let s = -q - r,
+      a = [r, -s, q, -r, s, -q];
+    if (a.filter((x) => x > 5).length <= 1)
+      cells.push({
+        q,
+        r,
+        s,
+        x: q + r / 2,
+        z: r * Math.sqrt(0.75),
+        camp: a.findIndex((x) => x > 5),
+      });
+  }
+const dirs = [
+  [1, 0],
+  [0, 1],
+  [-1, 1],
+  [-1, 0],
+  [0, -1],
+  [1, -1],
+];
+export const near = cells.map((c) =>
+  dirs.map(([x, y]) =>
+    cells.findIndex((d) => d.q === c.q + x && d.r === c.r + y),
+  ),
+);
+export function start(n = 2) {
+  let seats = n === 2 ? [0, 3] : [0, 2, 4];
+  return {
+    seats,
+    b: cells.map((c) => seats.indexOf(c.camp)),
+    turn: 0,
+    count: 0,
+    recent: seats.map(() => [] as number[]),
+    rank: [] as number[],
+    stats: seats.map(() => ({ steps: 0, jumps: 0, long: 0, time: 0 })),
+    last: [] as number[],
+  };
 }
-const dirs=[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
-export const near=cells.map(c=>dirs.map(([x,y])=>cells.findIndex(d=>d.q===c.q+x&&d.r===c.r+y)))
-export function start(n=2){
-let seats=n===2?[0,3]:[0,2,4]
-return {seats,b:cells.map(c=>seats.indexOf(c.camp)),turn:0,count:0,rank:[] as number[],stats:seats.map(()=>({steps:0,jumps:0,long:0,time:0})),last:[] as number[]}
+export type Game = ReturnType<typeof start>;
+export function paths(b: number[], i: number) {
+  let jumps = new Map<number, number[]>([[i, [i]]]);
+  for (let [j, p] of jumps)
+    near[j].forEach((k, d) => {
+      if (b[k] >= 0 && k !== i) {
+        let l = near[k][d];
+        if (b[l] === -1 && !jumps.has(l)) jumps.set(l, [...p, l]);
+      }
+    });
+  jumps.delete(i);
+  for (let j of near[i]) if (b[j] === -1) jumps.set(j, [i, j]);
+  return jumps;
 }
-export type Game=ReturnType<typeof start>
-export function paths(b:number[],i:number){
-let jumps=new Map<number,number[]>([[i,[i]]])
-for(let [j,p] of jumps)near[j].forEach((k,d)=>{
-if(b[k]>=0&&k!==i){let l=near[k][d];if(b[l]===-1&&!jumps.has(l))jumps.set(l,[...p,l])}
-})
-jumps.delete(i)
-for(let j of near[i])if(b[j]===-1)jumps.set(j,[i,j])
-return jumps
+export function moves(g: Game, t = g.turn) {
+  let out: number[][] = [];
+  g.b.forEach((v, i) => {
+    if (v === t) out.push(...paths(g.b, i).values());
+  });
+  return out;
 }
-export function moves(g:Game,t=g.turn){
-let out:number[][]=[]
-g.b.forEach((v,i)=>{if(v===t)out.push(...paths(g.b,i).values())})
-return out
+export const goal = (g: Game, t: number) => (g.seats[t] + 3) % 6;
+export const dist = (i: number, c: number) => {
+  let a = cells[i],
+    b = tips[c];
+  return Math.max(
+    Math.abs(a.q - b.q),
+    Math.abs(a.r - b.r),
+    Math.abs(a.s - b.s),
+  );
+};
+const tips = dirs.map((_, c) =>
+  cells.find(
+    (x) =>
+      x.camp === c &&
+      Math.max(Math.abs(x.q), Math.abs(x.r), Math.abs(x.s)) === 10,
+  ),
+);
+export function remaining(g: Game, t: number) {
+  return g.b.reduce(
+    (n, v, i) => n + Number(v === t && cells[i].camp !== goal(g, t)),
+    0,
+  );
 }
-export const goal=(g:Game,t:number)=>(g.seats[t]+3)%6
-export const dist=(i:number,c:number)=>{let a=cells[i],b=tips[c];return Math.max(Math.abs(a.q-b.q),Math.abs(a.r-b.r),Math.abs(a.s-b.s))}
-const tips=dirs.map((_,c)=>cells.find(x=>x.camp===c&&Math.max(Math.abs(x.q),Math.abs(x.r),Math.abs(x.s))===10))
-export function remaining(g:Game,t:number){return g.b.reduce((n,v,i)=>n+Number(v===t&&cells[i].camp!==goal(g,t)),0)}
-export function play(g:Game,i:number,j:number,ms=0){
-if(g.turn<0||g.b[i]!==g.turn)return false
-let p=paths(g.b,i).get(j)
-if(!p)return false
-let t=g.turn,a=g.stats[t],h=near[i].includes(j)?0:p.length-1
-g.b[i]=-1;g.b[j]=t;g.last=p;a.steps++;a.time+=ms;a.jumps+=h;a.long=Math.max(h,a.long)
-if(!remaining(g,t))g.rank.push(t)
-let active=g.stats.map((_,k)=>k).filter(k=>!g.rank.includes(k))
-if(++g.count<400&&active.length>1)for(let _ of g.stats){
-g.turn=(g.turn+1)%g.stats.length
-if(active.includes(g.turn)&&g.b.some((v,k)=>v===g.turn&&near[k].some(l=>g.b[l]===-1||g.b[l]>=0&&g.b[near[l][near[k].indexOf(l)]]===-1)))return true
-}
-let score=k=>g.b.reduce((s,v,i)=>s+(v===k?dist(i,goal(g,k)):0),0)
-g.rank.push(...active.sort((a,b)=>score(a)-score(b)));g.turn=-1;return true
-}
-export function choose(g:Game){
-let c=goal(g,g.turn),value=p=>dist(p[0],c)-dist(p.at(-1),c)
-return moves(g).sort((a,b)=>value(b)-value(a))[0]
+export function play(g: Game, i: number, j: number, ms = 0) {
+  if (g.turn < 0 || g.b[i] !== g.turn) return false;
+  let p = paths(g.b, i).get(j);
+  if (!p) return false;
+  let t = g.turn,
+    a = g.stats[t],
+    h = near[i].includes(j) ? 0 : p.length - 1;
+  g.recent[t] = [i, ...g.recent[t].slice(0, 7)];
+  g.b[i] = -1;
+  g.b[j] = t;
+  g.last = p;
+  a.steps++;
+  a.time += ms;
+  a.jumps += h;
+  a.long = Math.max(h, a.long);
+  if (!remaining(g, t)) g.rank.push(t);
+  let active = g.stats.map((_, k) => k).filter((k) => !g.rank.includes(k));
+  if (++g.count < 400 && active.length > 1)
+    for (let _ of g.stats) {
+      g.turn = (g.turn + 1) % g.stats.length;
+      if (
+        active.includes(g.turn) &&
+        g.b.some(
+          (v, k) =>
+            v === g.turn &&
+            near[k].some(
+              (l) =>
+                g.b[l] === -1 ||
+                (g.b[l] >= 0 && g.b[near[l][near[k].indexOf(l)]] === -1),
+            ),
+        )
+      )
+        return true;
+    }
+  let score = (k) =>
+    g.b.reduce((s, v, i) => s + (v === k ? dist(i, goal(g, k)) : 0), 0);
+  g.rank.push(...active.sort((a, b) => score(a) - score(b)));
+  g.turn = -1;
+  return true;
 }

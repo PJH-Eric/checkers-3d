@@ -1,1 +1,1 @@
-export default {envPrefix:'GAME_SERVER_'}
+export default { envPrefix: "GAME_SERVER_" };
