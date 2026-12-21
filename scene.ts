@@ -1,3 +1,4 @@
+import { boardFrame } from "./framing";
 import * as T from "three";
 import {
   cells,
@@ -198,15 +199,15 @@ function draw() {
   let w = el.clientWidth,
     h = el.clientHeight;
   if (!w || !h) return;
-  cam.aspect = w / h;
-  cam.updateProjectionMatrix();
+  const { distance, offsetY } = boardFrame(w, h, pitch, zoom);
+  cam.setViewOffset(w, h, 0, offsetY, w, h);
   cam.position
     .set(
       Math.sin(angle) * Math.cos(pitch),
       Math.sin(pitch),
       Math.cos(angle) * Math.cos(pitch),
     )
-    .multiplyScalar((38 * Math.max(1, h / w)) / zoom);
+    .multiplyScalar(distance);
   cam.lookAt(0, 0, 0);
   cam.updateMatrixWorld();
   r.render(s, cam);
@@ -407,7 +408,7 @@ function inspect(e: PointerEvent) {
     canvas.clientWidth,
     canvas.clientHeight,
     e.offsetX - size / 2,
-    e.offsetY - size / 2,
+    e.offsetY - size / 2 + (cam.view?.offsetY ?? 0),
     size,
     size,
   );

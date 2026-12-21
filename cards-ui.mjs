@@ -1,3 +1,4 @@
+import { boardFrame } from "./framing.ts";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { cells, start } from "./shared/game.ts";
@@ -32,15 +33,16 @@ try {
     function at(i, h = 0.4) {
       const { x, z } = cells[i],
         a = 0.96;
-      const d =
-        38 * Math.max(1, rect.height / rect.width) -
-        z * Math.cos(a) -
-        h * Math.sin(a);
+      const { distance, offsetY } = boardFrame(rect.width, rect.height, a);
+      const d = distance - z * Math.cos(a) - h * Math.sin(a);
       const k = rect.height / 2 / Math.tan((16 * Math.PI) / 180) / d;
       return [
         Math.round(rect.x + rect.width / 2 + x * k),
         Math.round(
-          rect.y + rect.height / 2 + (z * Math.sin(a) - h * Math.cos(a)) * k,
+          rect.y +
+            rect.height / 2 -
+            offsetY +
+            (z * Math.sin(a) - h * Math.cos(a)) * k,
         ),
       ];
     }
