@@ -31,8 +31,9 @@ try {
   for (let round = 0; round < 205; round++) {
     await p.waitForFunction(
       () =>
-        document.querySelector("[data-result-image]") ||
-        document.querySelector("header")?.textContent.includes("你"),
+        !document.querySelector("#spell") &&
+        (document.querySelector("[data-result-image]") ||
+          document.querySelector("header")?.textContent.includes("你")),
     );
     if (await p.locator("[data-result-image]").count()) break;
     game.b = JSON.parse(await p.getAttribute("#stage", "data-board"));

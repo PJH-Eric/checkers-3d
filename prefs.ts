@@ -44,6 +44,18 @@ const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 普通|普通|Normal
 困難|困难|Hard
 神話|神话|Mythic
+兔子卡|兔子卡|Rabbit
+烏龜卡|乌龟卡|Turtle
+每局二選一|每局二选一|One card per game
+已使用|已使用|Used
+選自己的棋子|选自己的棋子|Pick your piece
+選對手的棋子|选对手的棋子|Pick a rival piece
+選亮起的空格|选亮起的空格|Pick a lit space
+出卡即結束回合，無法悔棋|出卡即结束回合，无法悔棋|Ends your turn. No undo.
+確認出卡|确认出卡|Play card
+取消|取消|Cancel
+每局只能用一張卡，出卡後立即換手，不能悔回出卡前。|每局只能用一张卡，出卡后立即换手，不能悔回出卡前。|Play one card per game. It ends your turn and cannot be undone.
+兔子移動自己的棋子，烏龜移動未完賽對手的棋子。只能移到中央、無主營或該棋子自己的起始營空格。|兔子移动自己的棋子，乌龟移动未完赛对手的棋子。只能移到中央、无主营或该棋子自己的起始营空格。|Rabbit moves your piece. Turtle moves an unfinished rival piece. Pick an empty space in the center, an unclaimed camp or the starting camp of the moved piece.
 你|你|You
 一個人玩|一个人玩|Solo game
 跟別人玩|跟别人玩|Play online
@@ -79,7 +91,7 @@ const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 恢復預設|恢复默认|Reset settings
 選自己的棋子，將全部 15 顆送到對面。|选自己的棋子，将全部 15 颗送到对面。|Move all 15 of your pieces to the opposite camp.
 走到相鄰空格，或跳過一顆棋。選綠色終點可連跳。|走到相邻空格，或跳过一颗棋。选绿色终点可连跳。|Step one space or hop over one piece. Green targets chain hops.
-營區底色代表起點，對面同色旗幟代表目標。|营区底色代表起点，对面同色旗帜代表目标。|Your color marks your start. Aim for the matching flag across the board.
+起點有圓、三角或方形標記，目標是對面的同色旗幟。|起点有圆、三角或方形标记，目标是对面的同色旗帜。|Find your circle, triangle or square. Aim for the matching flag opposite.
 長按放大，滑動選棋，放開確認。拖曳旋轉，雙指縮放，雙擊重置。|长按放大，滑动选棋，松开确认。拖动旋转，双指缩放，双击重置。|Hold to magnify, slide to aim and release to select. Drag to orbit, pinch to zoom, double tap to reset.
 戰績|战绩|Records
 首勝|首胜|First win

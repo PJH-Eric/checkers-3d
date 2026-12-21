@@ -1,5 +1,11 @@
 import * as T from "three";
-import { cells, paths } from "./shared/game";
+import {
+  cells,
+  paths,
+  cardSources,
+  cardTargets,
+  type Card,
+} from "./shared/game";
 const el = document.querySelector("#stage") as HTMLElement,
   r = new T.WebGLRenderer({ alpha: true, antialias: true }),
   canvas = r.domElement,
@@ -312,7 +318,15 @@ new ResizeObserver(() => {
   r.setSize(el.clientWidth, el.clientHeight);
   draw();
 }).observe(el);
-export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
+export function paint(
+  g,
+  i = -1,
+  hints = true,
+  menu = false,
+  cursor = -1,
+  card: Card | null = null,
+  target = -1,
+) {
   home = menu && !pref.quiet;
   let th = pref.theme;
   const colors = palettes[th];
@@ -348,12 +362,13 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
     r.setPixelRatio(Math.min(pref.quality + 1, devicePixelRatio));
   selected = i;
   turn = g.turn;
-  legal = i >= 0 ? paths(g.b, i) : new Map();
+  sources = card ? new Set(cardSources(g, card)) : null;
+  legal = i < 0 ? new Map() : card ? cardTargets(g, card, i) : paths(g.b, i);
   canvas.dataset.selected = String(i);
   if (home || turn < 0) cancelGesture();
-  let opts = hints ? legal : new Map();
+  let opts = hints || card ? legal : new Map();
   options = opts;
-  let moving = g.count > 0 && g.count !== lastCount && !pref.quiet;
+  let moving = !g.effect && g.count > 0 && g.count !== lastCount && !pref.quiet;
   lastCount = g.count;
   frame++;
   if (moving) animate(g.last, frame);
@@ -375,11 +390,13 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
       layoutPiece(j, x, y, z);
     }
     resting[j] =
-      cursor === j || i === j
+      target === j || cursor === j || i === j
         ? "white"
-        : g.last.includes(j)
-          ? "#ffdc57"
-          : zones.rim[j];
+        : sources?.has(j)
+          ? "#fff984"
+          : g.last.includes(j)
+            ? "#ffdc57"
+            : zones.rim[j];
     for (let m of [holes, rings]) {
       m.setMatrixAt(
         j,
@@ -389,11 +406,15 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
         j,
         new T.Color(
           m === holes
-            ? opts.has(j)
-              ? opts.get(j).length > 2
-                ? "#82ffaf"
-                : "#ffdc57"
-              : zones.wells[j]
+            ? target === j
+              ? "#ff4770"
+              : card && opts.has(j)
+                ? "#68f6c8"
+                : opts.has(j)
+                  ? opts.get(j).length > 2
+                    ? "#82ffaf"
+                    : "#ffdc57"
+                  : zones.wells[j]
             : resting[j],
         ),
       );
@@ -408,6 +429,7 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
 }
 
 // Screen-space targets keep the same minimum size across zoom levels.
+let sources: Set<number> | null = null;
 let turn = -1,
   legal = new Map();
 function project(p: T.Vector3) {
@@ -437,7 +459,8 @@ function hit(e: PointerEvent) {
       ? slots.indexOf(direct.instanceId)
       : direct?.instanceId;
   points.forEach((p, j) => {
-    if (board[j] !== turn && !legal.has(j)) return;
+    if ((sources ? !sources.has(j) : board[j] !== turn) && !legal.has(j))
+      return;
     const center = project(p);
     let d = Math.hypot(center.x - x, center.y - y);
     if (j === selected) {

@@ -1,3 +1,2 @@
-import { choose } from "./shared/ai";
-onmessage = (e) =>
-  postMessage(choose(...([e.data.g, e.data.level] as [any, number])));
+import { decide } from "./shared/items";
+onmessage = (e) => postMessage(decide(e.data.g, e.data.level));

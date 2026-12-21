@@ -1,8 +1,46 @@
 import "./style.css";
-import { choose, names } from "./shared/ai";
+import { names } from "./shared/ai";
 import { start, play, remaining, paths } from "./shared/game";
 import { palettes } from "./camps";
 import { paint, input, reset } from "./scene";
+import {
+  cardSources,
+  cardTargets,
+  useCard,
+  CARD_MS,
+  type Card,
+} from "./shared/game";
+import { decide, type Action } from "./shared/items";
+import { hand, showEffect, clearEffect } from "./cards";
+let card: Card | null = null,
+  target = -1,
+  casting = false;
+function resetHand() {
+  card = null;
+  sel = cursor = target = -1;
+}
+function mySeat() {
+  return online ? (room?.me ?? -1) : 0;
+}
+function canUse() {
+  return (
+    mode === "play" &&
+    !casting &&
+    !count &&
+    g.turn >= 0 &&
+    mySeat() === g.turn &&
+    !g.spent[g.turn]
+  );
+}
+function reveal(duration: number) {
+  casting = true;
+  resetHand();
+  showEffect(g.effect.card, name(g.effect.by), duration, () => {
+    casting = false;
+    if (online) render();
+    else turn();
+  });
+}
 let g = start(),
   sel = -1,
   mode = "home",
@@ -15,7 +53,9 @@ let g = start(),
   cursor = -1;
 const ui = document.querySelector("main");
 import { pref, defaults, t, read, save, sound } from "./prefs";
-let panel = innerWidth > 1000,
+let panel = matchMedia(
+    "(min-width:1100px) and (min-aspect-ratio: 3/2)",
+  ).matches,
   popup = "",
   records = read("records", []);
 if (!Array.isArray(records)) records = [];
@@ -116,12 +156,20 @@ function modal() {
             "<h2>● → ◌　　● ↷ ● ◌</h2>" +
             t("走到相鄰空格，或跳過一顆棋。選綠色終點可連跳。") +
             "<p>" +
-            t("營區底色代表起點，對面同色旗幟代表目標。") +
+            t("每局只能用一張卡，出卡後立即換手，不能悔回出卡前。") +
+            "</p><p>" +
+            t(
+              "兔子移動自己的棋子，烏龜移動未完賽對手的棋子。只能移到中央、無主營或該棋子自己的起始營空格。",
+            ) +
+            "</p><p>" +
+            t("起點有圓、三角或方形標記，目標是對面的同色旗幟。") +
             "</p><p>" +
             t("長按放大，滑動選棋，放開確認。拖曳旋轉，雙指縮放，雙擊重置。") +
             "</p>";
   return (
-    "<div class=shade><article>" +
+    '<div class=shade><article role="dialog" aria-modal="true" class="' +
+    popup +
+    '">' +
     btn("close", "×") +
     content +
     "</article></div>"
@@ -135,17 +183,23 @@ function name(i) {
   return i ? "CPU " + i + " · " + t(names[levels[i]]) : t("你");
 }
 function render() {
+  if (mode !== "play") {
+    resetHand();
+    clearEffect();
+    casting = false;
+  }
   const colors = palettes[pref.theme];
   let scroll = ui.querySelector(".shade article, .lobby")?.scrollTop || 0;
   let home = mode === "home",
     setup = mode === "setup";
   document.body.classList.toggle("home", home || setup);
+  document.body.dataset.screen = mode;
   let view =
     mode === "lobby"
       ? networkView()
       : home
         ? "<article><small>✦　CHINESE CHECKERS</small><h1>" +
-          t("3D 跳棋") +
+          (pref.lang === 2 ? "3D Chinese <br>Checkers" : t("3D 跳棋")) +
           "</h1>" +
           btn("solo", "一個人玩", "primary") +
           btn("online", "跟別人玩") +
@@ -181,19 +235,20 @@ function render() {
                     (i + 1) +
                     "　" +
                     name(k) +
-                    "<br>" +
+                    "</p><p class=metrics>" +
+                    "<span>" +
                     g.stats[k].steps +
                     t("步") +
-                    " · " +
+                    "</span><span>" +
                     g.stats[k].jumps +
                     t("跳") +
-                    " · " +
+                    "</span><span>" +
                     t("最長") +
                     " " +
                     g.stats[k].long +
-                    " · " +
+                    "</span><span>" +
                     Math.round(g.stats[k].time / 1000) +
-                    "s</p>",
+                    "s</span></p>",
                 )
                 .join("") +
               (online
@@ -207,12 +262,16 @@ function render() {
               btn("exit", "‹") +
               '<b style="color:' +
               colors[g.turn] +
-              '">◉</b> ' +
+              '">◉</b><span class="turn">' +
               t("輪到") +
               " " +
               name(g.turn) +
+              "</span>" +
               (online
-                ? "<span id=clock></span>" + (room.auto ? t("逾時代走") : "")
+                ? "<span id=clock></span>" +
+                  (room.auto
+                    ? "<span class=timeout>" + t("逾時代走") + "</span>"
+                    : "")
                 : btn("undo", "悔棋")) +
               btn("reset", "◎") +
               btn("panel", "☰") +
@@ -226,8 +285,9 @@ function render() {
                     colors[i] +
                     '">' +
                     ["● ", "▲ ", "■ "][i] +
+                    "<span>" +
                     name(i) +
-                    "　" +
+                    "</span>" +
                     (g.rank.includes(i)
                       ? "#" + (g.rank.indexOf(i) + 1)
                       : remaining(g, i)) +
@@ -242,8 +302,15 @@ function render() {
   let focus = document.activeElement as HTMLInputElement,
     draft = focus?.value,
     pos = focus?.selectionStart;
+  const hasHand =
+    mode === "play" &&
+    g.turn >= 0 &&
+    mySeat() >= 0 &&
+    !g.rank.includes(mySeat());
+  document.body.classList.toggle("has-hand", hasHand);
   ui.innerHTML =
     view +
+    (hasHand ? hand(card, sel, target, g.spent[mySeat()], canUse()) : "") +
     (online && room ? roomChat() : "") +
     "<nav>" +
     (online && mode === "play" ? "<small id=lag>" + lag + " ms</small>" : "") +
@@ -266,7 +333,10 @@ function render() {
   document
     .querySelector("#stage")
     .setAttribute("data-board", JSON.stringify(g.b));
-  paint(g, sel, pref.hints, home || setup, cursor);
+  paint(g, sel, pref.hints, home || setup, cursor, card, target);
+  if (mode === "play" && !online && ui.querySelector("#undo"))
+    (ui.querySelector("#undo") as HTMLButtonElement).disabled =
+      casting || !stack.length;
 }
 function turn() {
   if (g.turn === -1) {
@@ -284,12 +354,12 @@ function turn() {
     worker = new Worker(new URL("./worker.ts", import.meta.url), {
       type: "module",
     });
-    const finishMove = (p: number[]) => {
+    const finishMove = (p: Action) => {
       if (old !== g) return;
       worker.terminate();
       setTimeout(
         () => {
-          if (old === g) move(p[0], p.at(-1));
+          if (old === g) move(p.i, p.j, p.card);
         },
         Math.max(
           0,
@@ -302,13 +372,40 @@ function turn() {
     worker.onmessage = ({ data }) => finishMove(data);
     worker.onerror = (event) => {
       event.preventDefault();
-      if (old === g) finishMove(choose(g, levels[g.turn]));
+      if (old === g) finishMove(decide(g, levels[g.turn]));
     };
     worker.postMessage({ g, level: levels[g.turn] });
   }
 }
 function action(id) {
+  if (casting && id !== "exit") return;
+  if (["exit", "solo", "start", "leave", "again"].includes(id)) {
+    clearEffect();
+    casting = false;
+    resetHand();
+  }
+  if (id === "rabbit" || id === "turtle") {
+    opened = false;
+    if (innerWidth < 1100) panel = false;
+    if (!canUse()) return;
+    resetHand();
+    card = id;
+    sound(620);
+    render();
+    return;
+  }
+  if (id === "cancelCard") {
+    resetHand();
+    render();
+    return;
+  }
+  if (id === "cast") {
+    if (canUse() && card && cardTargets(g, card, sel).has(target))
+      move(sel, target, card);
+    return;
+  }
   if (id === "panel") panel = !panel;
+  if (id === "toggleChat") panel = false;
   if (net(id)) return;
   if (["settings", "lang", "records", "help"].includes(id)) popup = id;
   if (id === "close") popup = "";
@@ -330,6 +427,7 @@ function action(id) {
   if (id === "reset") return reset(online ? g.seats[room?.me] || 0 : 0);
   if (!online && id === "undo" && stack.length && !count && g.turn >= 0) {
     worker?.terminate();
+    resetHand();
     g = stack.pop();
     return turn();
   }
@@ -366,13 +464,21 @@ ui.onclick = (e) => {
   let id = (e.target as HTMLElement).id;
   if (id) action(id);
 };
-function move(i, j) {
+function move(i, j, item?: Card) {
   if (online) {
-    send({ a: "move", i, j, count: g.count });
+    send({ a: "move", i, j, card: item, count: g.count });
     return;
   }
-  if (!g.turn) stack.push(structuredClone(g));
-  if (play(g, i, j, Date.now() - since)) turn();
+  const before = !g.turn && !item ? structuredClone(g) : null;
+  if (item) {
+    if (!useCard(g, item, i, j, Date.now() - since)) return;
+    stack = [];
+    reveal(CARD_MS);
+    render();
+  } else if (play(g, i, j, Date.now() - since)) {
+    if (before) stack.push(before);
+    turn();
+  }
 }
 function pick(j) {
   if (
@@ -382,6 +488,19 @@ function pick(j) {
     count
   )
     return;
+  if (casting || popup) return;
+  if (card) {
+    if (!canUse()) return;
+    if (sel >= 0 && cardTargets(g, card, sel).has(j)) target = j;
+    else {
+      target = -1;
+      sel = sel !== j && cardSources(g, card).includes(j) ? j : -1;
+    }
+    cursor = -1;
+    sound(target < 0 ? 420 : 650);
+    render();
+    return;
+  }
   if (sel >= 0 && paths(g.b, sel).has(j)) move(sel, j);
   else {
     sound();
@@ -402,13 +521,30 @@ document.onkeydown = (e) => {
     if (e.key === "Escape") action("close");
     return;
   }
-  if (mode !== "play" || count || g.turn < 0) return;
+  if (mode !== "play" || count || g.turn < 0 || casting) return;
+  if (card && e.key === "Escape") {
+    action("cancelCard");
+    return;
+  }
+  if (
+    card &&
+    e.key === "Enter" &&
+    target >= 0 &&
+    cursor < 0 &&
+    (e.target as HTMLElement).tagName !== "BUTTON"
+  ) {
+    action("cast");
+    return;
+  }
   if (e.key === "Escape") pick(-1);
   if (e.key === "u") action("undo");
   if (e.key === "r") action("reset");
   if (e.key.startsWith("Arrow")) {
-    let a =
-      sel < 0
+    let a = card
+      ? sel < 0
+        ? cardSources(g, card)
+        : [...cardTargets(g, card, sel).keys()]
+      : sel < 0
         ? g.b.flatMap((v, i) => (v === g.turn ? [i] : []))
         : [...paths(g.b, sel).keys()];
     if (!a.length) return;
@@ -549,7 +685,9 @@ function connect() {
         history.replaceState(null, "", location.pathname);
       }
       if (room.g) {
-        if (!old?.g || room.g.count !== g.count) {
+        const changed = !old?.g || room.g.count !== g.count;
+        if (changed) {
+          resetHand();
           sel = cursor = -1;
           sound(510);
           if (pref.vibrate && room.g.turn === room.me && room.me >= 0)
@@ -558,7 +696,12 @@ function connect() {
         g = room.g;
         if (g.turn === -1) record(room.me, room.id + room.at);
         mode = "play";
-        count = Math.max(0, Math.ceil((room.at - room.now) / 1000));
+        count =
+          g.count === 0
+            ? Math.max(0, Math.ceil((room.at - room.now) / 1000))
+            : 0;
+        if (changed && g.effect && room.at > room.now)
+          reveal(room.at - room.now);
         if (!old?.g && pref.rotate) reset(g.seats[room.me] || 0);
       } else {
         mode = "lobby";
@@ -572,9 +715,9 @@ setInterval(() => {
   if (online) send({ a: "ping", time: Date.now() });
 }, 5000);
 setInterval(() => {
-  if (!online || !room?.g || g.turn < 0) return;
+  if (!online || !room?.g || g.turn < 0 || casting) return;
   let left = (room.at - Date.now() - offset) / 1000,
-    c = Math.max(0, Math.ceil(left));
+    c = g.count === 0 ? Math.max(0, Math.ceil(left)) : 0;
   if (count !== c) {
     count = c;
     sound();
@@ -736,7 +879,7 @@ function networkView() {
     room.seats
       .map(
         (s, i) =>
-          "<p>P" +
+          "<p class=seat>P" +
           (i + 1) +
           " " +
           (s
@@ -747,8 +890,10 @@ function networkView() {
             : "—") +
           "</p>" +
           (room.me === room.host && (!s || s.level != null)
-            ? names.map((v, k) => btn("bot:" + i + ":" + k, v)).join("") +
-              btn("bot:" + i + ":-1", "×")
+            ? "<div class=bots>" +
+              names.map((v, k) => btn("bot:" + i + ":" + k, v)).join("") +
+              btn("bot:" + i + ":-1", "×") +
+              "</div>"
             : ""),
       )
       .join("") +
