@@ -103,6 +103,10 @@ try {
   await p.mouse.wheel(0, -480);
   await p.waitForTimeout(300);
   for (let th = 0; th < 4; th++) {
+    await p.screenshot({
+      clip: { x: 570, y: 195, width: 260, height: 190 },
+      path: "screens/detail-" + th + ".png",
+    });
     await p.screenshot({ path: "screens/piece-" + th + ".png" });
     await p.tap("#settings");
     await p.tap("#theme");

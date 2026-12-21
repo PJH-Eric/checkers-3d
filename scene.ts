@@ -89,109 +89,26 @@ light.shadow.mapSize.set(1024, 1024);
 light.shadow.bias = -0.0005;
 r.shadowMap.type = T.PCFShadowMap;
 slab.receiveShadow = holes.receiveShadow = true;
-// Build highlights from a studio light box, independent of external textures.
-const studio = new T.CubeTexture(
-  Array.from({ length: 6 }, (_, i) => {
-    const face = document.createElement("canvas");
-    face.width = face.height = 256;
-    const c = face.getContext("2d"),
-      gradient = c.createLinearGradient(0, 0, 0, 256);
-    for (const [y, col] of [
-      [0, "#b7cee7"],
-      [0.35, "#fffaf0"],
-      [0.54, "#263349"],
-      [0.64, "#192439"],
-      [1, "#d7b695"],
-    ] as const)
-      gradient.addColorStop(y, col);
-    c.fillStyle = gradient;
-    c.fillRect(0, 0, 256, 256);
-    c.fillStyle = i === 2 ? "#fff" : "#fcf7ed";
-    c.fillRect(34, 18, 54, 90);
-    c.fillRect(99, 18, 20, 90);
-    return face;
-  }),
-);
-studio.colorSpace = T.SRGBColorSpace;
-studio.needsUpdate = true;
-function turned(profile: number[][]) {
-  return new T.LatheGeometry(
-    profile.map(([radius, y]) => new T.Vector2(radius, y)),
-    48,
-  );
-}
-function banded(planet: boolean) {
-  const geo = new T.SphereGeometry(planet ? 0.393 : 0.448, 56, 40);
-  const p = geo.attributes.position,
-    values = [];
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i);
-    const phase = planet
-      ? y * 40 + x * 12 + Math.sin(z * 14) * 0.72
-      : Math.atan2(z, x) * 4 + y * 9;
-    const stripe = planet
-      ? 0.76 + 0.18 * Math.sin(phase) + 0.12 * Math.cos(phase * 2.4)
-      : 0.56 + 0.44 * Math.pow(0.5 + 0.5 * Math.cos(phase), 2);
-    values.push(stripe, stripe, stripe);
-  }
-  geo.setAttribute("color", new T.Float32BufferAttribute(values, 3));
-  return geo;
-}
-const forms = [
-  banded(false),
-  turned([
-    [0, -0.34],
-    [0.31, -0.34],
-    [0.392, -0.31],
-    [0.435, -0.24],
-    [0.44, -0.13],
-    [0.402, -0.075],
-    [0.4, 0.014],
-    [0.454, 0.073],
-    [0.452, 0.16],
-    [0.401, 0.261],
-    [0.31, 0.314],
-    [0.21, 0.335],
-    [0, 0.34],
-  ]),
-  banded(true),
-  turned([
-    [0, -0.38],
-    [0.36, -0.38],
-    [0.445, -0.331],
-    [0.45, -0.253],
-    [0.4, -0.218],
-    [0.38, -0.16],
-    [0.29, -0.08],
-    [0.272, 0.026],
-    [0.335, 0.095],
-    [0.391, 0.148],
-    [0.39, 0.24],
-    [0.346, 0.301],
-    [0.29, 0.333],
-    [0, 0.333],
-  ]),
-];
-const torus = (radius, tube, angle = -Math.PI / 2) =>
-  new T.TorusGeometry(radius, tube, 10, 48).rotateX(angle);
+import { forms, finish } from "./sculpts";
+const ring = (radius: number, tube: number) =>
+  new T.TorusGeometry(radius, tube, 10, 64).rotateX(-Math.PI / 2);
 const trims = [
-  torus(0.435, 0.011),
-  torus(0.395, 0.043),
-  torus(0.505, 0.032, 0.22).rotateY(-0.38),
-  torus(0.405, 0.029),
+  ring(0.406, 0.032),
+  ring(0.334, 0.035),
+  ring(0.433, 0.029).rotateX(-0.45).rotateZ(-0.43),
+  new T.TorusGeometry(0.442, 0.036, 8, 10)
+    .rotateX(-Math.PI / 2)
+    .rotateY(Math.PI / 10),
 ];
 const crowns = [
-  torus(0.159, 0.012),
-  torus(0.19, 0.022),
-  torus(0.561, 0.009, 0.22).rotateY(-0.38),
-  torus(0.294, 0.025),
+  ring(0.394, 0.014),
+  new T.SphereGeometry(0.132, 24, 16).scale(1, 0.54, 1),
+  ring(0.482, 0.012).rotateX(-0.45).rotateZ(-0.43),
+  new T.TorusGeometry(0.31, 0.016, 8, 10)
+    .rotateX(-Math.PI / 2)
+    .rotateY(Math.PI / 10),
 ];
-const balls = batch(
-  forms[0],
-  new T.MeshPhongMaterial({ envMap: studio, combine: T.MixOperation }),
-);
+const balls = batch(forms[0], finish);
 balls.castShadow = true;
 const trim = batch(
   trims[0],
@@ -219,7 +136,7 @@ const shadow = batch(
   }),
 );
 const glow = new T.Mesh(
-  torus(0.475, 0.049),
+  ring(0.475, 0.049),
   new T.MeshBasicMaterial({ color: "#fff667" }),
 );
 s.add(glow);
@@ -237,12 +154,12 @@ function layoutPiece(j: number, x: number, y: number, z: number) {
     m.instanceMatrix.needsUpdate = true;
   }
   place(balls, slot, 0);
-  place(trim, slot, [-0.106, -0.03, 0, -0.222][th]);
-  place(crown, slot, [0.412, 0.322, 0, 0.33][th]);
+  place(trim, slot, [-0.232, -0.19, 0, -0.165][th]);
+  place(crown, slot, [-0.3, 0.329, 0, 0.227][th]);
   place(
     marks[v],
     markSlots[j],
-    [0.452, 0.345, 0.396, 0.337][th],
+    [0.297, 0.41, 0.36, 0.271][th],
     pref.assist ? 1.8 : 1,
   );
   shadow.setMatrixAt(slot, new T.Matrix4().makeTranslation(x, 0.012, z));
@@ -342,24 +259,21 @@ export function paint(
     lastTheme = th;
     slab.material.map = th === 0 ? tex : th === 3 ? marble : null;
     light.intensity = [2.5, 2, 2.1, 3][th];
-    balls.material.specular.set(th === 3 ? "#ffffff" : "#aaa297");
     balls.geometry = forms[th];
     trim.geometry = trims[th];
     crown.geometry = crowns[th];
-    balls.material.vertexColors = th === 0 || th === 2;
-    balls.material.reflectivity = [0.16, 0.042, 0.055, 0.32][th];
-    balls.material.needsUpdate = true;
-    trim.material.color.set(["#91dbdf", "#fff1cd", "#ffcf70", "#fff2ba"][th]);
-    crown.material.color.set(["#b9e8de", "#fff6ee", "#ffeab8", "#ffdb83"][th]);
+    trim.material.color.set(["#e49d42", "#fff1cd", "#ffcf70", "#fff2ba"][th]);
+    crown.material.color.set(["#ffdb8b", "#fff3ad", "#ffeab8", "#ffdb83"][th]);
     marks.forEach((m) =>
-      m.material.color.set(th === 3 ? "#352338" : "#ffffff"),
+      m.material.color.set(th === 3 || th === 1 ? "#352338" : "#ffffff"),
     );
     slab.material.color.set(["#ffffff", "#ffb6cc", "#253362", "#eeeae4"][th]);
     slab.material.needsUpdate = true;
-    balls.material.shininess = [72, 25, 100, 140][th];
+    finish.uniforms.theme.value = th;
   }
   if (r.getPixelRatio() !== Math.min(pref.quality + 1, devicePixelRatio))
     r.setPixelRatio(Math.min(pref.quality + 1, devicePixelRatio));
+  marks.forEach((m) => (m.visible = pref.assist));
   selected = i;
   turn = g.turn;
   sources = card ? new Set(cardSources(g, card)) : null;
