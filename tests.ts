@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cells, start, play, paths, near } from "./shared/game.ts";
-import { choose } from "./shared/ai.ts";
+import { choose, names } from "./shared/ai.ts";
 assert.equal(cells.length, 181);
 for (let c = 0; c < 6; c++)
   assert.equal(cells.filter((x) => x.camp === c).length, 15);
@@ -48,3 +48,18 @@ skip.b = skip.b.map((v) => (v === 1 ? -1 : v));
 p = choose(skip);
 assert(play(skip, p[0], p.at(-1)));
 assert.equal(skip.turn, 2);
+
+assert.equal(names[4], "神話");
+for (const n of [2, 3]) {
+  const g = start(n);
+  let seed = 95,
+    random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  while (g.turn >= 0) {
+    const original = structuredClone(g);
+    const path = choose(g, 4, random);
+    assert.deepEqual(g, original);
+    assert(play(g, path[0], path.at(-1)));
+  }
+  assert.equal(new Set(g.rank).size, n);
+  console.log("Mythic", n, g.count);
+}

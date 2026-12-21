@@ -21,6 +21,9 @@ try {
   await p.click("#solo");
   await p.click("#level1");
   await p.click("#level1");
+  await p.click("#level1");
+  await p.waitForSelector('#level1:text("神話")');
+  await p.screenshot({ path: "screens/mythic.png" });
   await p.click("#start");
   await p.waitForSelector("strong", { state: "hidden" });
   let game = start(),

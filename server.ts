@@ -2,7 +2,7 @@ import { WebSocketServer } from "ws";
 import { createServer } from "node:http";
 import { randomUUID as uuid } from "node:crypto";
 import { start, play } from "./shared/game.ts";
-import { choose } from "./shared/ai.ts";
+import { choose, names } from "./shared/ai.ts";
 import lobby from "./lobby.cjs";
 const http = createServer((req, res) => res.end("OK"));
 const wss = new WebSocketServer({ server: http, maxPayload: 4096 });
@@ -184,7 +184,9 @@ function handle(c, m) {
       m.k >= 0 &&
       m.k < r.seats.length &&
       !human(r.seats[m.k]) &&
-      [0, 1, 2, 3, -1].includes(m.level)
+      Number.isInteger(m.level) &&
+      m.level >= -1 &&
+      m.level < names.length
     )
       r.seats[m.k] = m.level < 0 ? null : bot(m.level);
     if (a === "ready") r.seats[i].ready = !r.seats[i].ready;

@@ -43,6 +43,7 @@ const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 簡單|简单|Easy
 普通|普通|Normal
 困難|困难|Hard
+神話|神话|Mythic
 你|你|You
 一個人玩|一个人玩|Solo game
 跟別人玩|跟别人玩|Play online

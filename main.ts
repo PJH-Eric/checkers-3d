@@ -1,5 +1,5 @@
 import "./style.css";
-import { choose } from "./shared/ai";
+import { choose, names } from "./shared/ai";
 import { start, play, remaining, paths } from "./shared/game";
 import { palettes } from "./camps";
 import { paint, input, reset } from "./scene";
@@ -129,7 +129,7 @@ function modal() {
 }
 const btn = (id, label, cls = "") =>
   '<button id="' + id + '" class="' + cls + '">' + t(label) + "</button>";
-const names = ["幼幼班", "簡單", "普通", "困難"];
+
 function name(i) {
   if (online && room) return esc(room.seats[i]?.name) + " P" + (i + 1);
   return i ? "CPU " + i + " · " + t(names[levels[i]]) : t("你");
@@ -336,7 +336,7 @@ function action(id) {
   if (id === "num") n = 5 - n;
   if (id.startsWith("level")) {
     let k = +id.slice(-1);
-    levels[k] = (levels[k] + 1) % 4;
+    levels[k] = (levels[k] + 1) % names.length;
   }
   if (["exit", "solo", "start"].includes(id)) {
     worker?.terminate();

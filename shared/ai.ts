@@ -1,5 +1,8 @@
 import { moves, goal, dist, cells, near, type Game } from "./game.ts";
+import { myth } from "./myth.ts";
+export const names = ["幼幼班", "簡單", "普通", "困難", "神話"];
 export function choose(g: Game, level = 1, random = Math.random) {
+  if (level === 4) return myth(g, random);
   function options(t: number, l: number) {
     let c = goal(g, t);
     function cost(i) {
