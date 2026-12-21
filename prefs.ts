@@ -78,7 +78,7 @@ const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 恢復預設|恢复默认|Reset settings
 選自己的棋子，將全部 15 顆送到對面。|选自己的棋子，将全部 15 颗送到对面。|Move all 15 of your pieces to the opposite camp.
 走到相鄰空格，或跳過一顆棋。選綠色終點可連跳。|走到相邻空格，或跳过一颗棋。选绿色终点可连跳。|Step one space or hop over one piece. Green targets chain hops.
-拖曳旋轉，雙指縮放，雙擊重置。|拖动旋转，双指缩放，双击重置。|Drag to orbit, pinch to zoom, double tap to reset.
+長按放大，滑動選棋，放開確認。拖曳旋轉，雙指縮放，雙擊重置。|长按放大，滑动选棋，松开确认。拖动旋转，双指缩放，双击重置。|Hold to magnify, slide to aim and release to select. Drag to orbit, pinch to zoom, double tap to reset.
 戰績|战绩|Records
 首勝|首胜|First win
 四連跳|四连跳|Four hops

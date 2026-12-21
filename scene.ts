@@ -353,7 +353,11 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
   if (r.getPixelRatio() !== Math.min(pref.quality + 1, devicePixelRatio))
     r.setPixelRatio(Math.min(pref.quality + 1, devicePixelRatio));
   selected = i;
-  let opts = i >= 0 && hints ? paths(g.b, i) : new Map();
+  turn = g.turn;
+  legal = i >= 0 ? paths(g.b, i) : new Map();
+  canvas.dataset.selected = String(i);
+  if (home || turn < 0) cancelGesture();
+  let opts = hints ? legal : new Map();
   options = opts;
   let moving = g.count > 0 && g.count !== lastCount && !pref.quiet;
   lastCount = g.count;
@@ -406,23 +410,157 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
   balls.boundingSphere = null;
   draw();
 }
-let drag,
-  dist = 0,
-  touches = new Map(),
+
+// Screen-space targets keep the same minimum size across zoom levels.
+let turn = -1,
+  legal = new Map();
+function project(p: T.Vector3) {
+  const v = p.clone().project(cam);
+  return {
+    x: ((v.x + 1) * canvas.clientWidth) / 2,
+    y: ((1 - v.y) * canvas.clientHeight) / 2,
+  };
+}
+function hit(e: PointerEvent) {
+  const { offsetX: x, offsetY: y } = e;
+  if (x < 0 || y < 0 || x > canvas.clientWidth || y > canvas.clientHeight)
+    return -1;
+  let best = Infinity,
+    id = -1;
+  const ray = new T.Raycaster();
+  ray.setFromCamera(
+    new T.Vector2(
+      (2 * x) / canvas.clientWidth - 1,
+      1 - (2 * y) / canvas.clientHeight,
+    ),
+    cam,
+  );
+  const direct = ray.intersectObjects([balls, holes], false)[0];
+  const exact =
+    direct?.object === balls
+      ? slots.indexOf(direct.instanceId)
+      : direct?.instanceId;
+  points.forEach((p, j) => {
+    if (board[j] !== turn && !legal.has(j)) return;
+    const center = project(p);
+    let d = Math.hypot(center.x - x, center.y - y);
+    if (j === selected) {
+      const base = project(new T.Vector3(p.x, 0.4, p.z));
+      d = Math.min(d, Math.hypot(base.x - x, base.y - y));
+    }
+    if (j === exact) d *= 0.78;
+    else if (d > 22) return;
+    // Only fall back to a nearby destination when the tap missed a surface.
+    if (legal.has(j) && exact !== undefined && exact !== j && d > 9) return;
+    if (d < best) {
+      best = d;
+      id = j;
+    }
+  });
+  return id;
+}
+const lens = document.createElement("canvas");
+lens.width = lens.height = 296;
+lens.style.cssText =
+  "position:fixed;width:148px;height:148px;z-index:1000;pointer-events:none;border-radius:50%;border:3px solid white;box-shadow:0 5px 24px #17172c66;background:#31253a";
+lens.hidden = true;
+document.body.append(lens);
+const glass = lens.getContext("2d");
+function inspect(e: PointerEvent) {
+  const id = hit(e),
+    anchor = id >= 0 ? points[id] : new T.Vector3(),
+    pixels =
+      canvas.clientHeight /
+      (2 *
+        Math.tan((cam.fov * Math.PI) / 360) *
+        -anchor.clone().applyMatrix4(cam.matrixWorldInverse).z),
+    size = Math.max(62, pixels * 2.7);
+  lens.hidden = false;
+  lens.style.left =
+    T.MathUtils.clamp(e.clientX - 74, 4, innerWidth - 152) + "px";
+  lens.style.top =
+    (e.clientY > 185
+      ? e.clientY - 180
+      : Math.min(innerHeight - 152, e.clientY + 38)) + "px";
+  // Re-render the lens at native resolution instead of stretching the board pixels.
+  const side = Math.min(canvas.height, canvas.width, lens.width);
+  const viewport = r.getViewport(new T.Vector4());
+  cam.setViewOffset(
+    canvas.clientWidth,
+    canvas.clientHeight,
+    e.offsetX - size / 2,
+    e.offsetY - size / 2,
+    size,
+    size,
+  );
+  r.setViewport(0, 0, side / r.getPixelRatio(), side / r.getPixelRatio());
+  r.render(s, cam);
+  glass.clearRect(0, 0, 296, 296);
+  glass.drawImage(canvas, 0, canvas.height - side, side, side, 0, 0, 296, 296);
+  r.setViewport(viewport);
+  cam.clearViewOffset();
+  draw();
+  const c = id >= 0 ? project(points[id]) : { x: e.offsetX, y: e.offsetY };
+  glass.beginPath();
+  glass.arc(
+    148 + ((c.x - e.offsetX) * 296) / size,
+    148 + ((c.y - e.offsetY) * 296) / size,
+    id < 0 ? 35 : Math.min(63, (pixels * 0.49 * 296) / size),
+    0,
+    Math.PI * 2,
+  );
+  glass.strokeStyle = "#17152e";
+  glass.lineWidth = 9;
+  glass.stroke();
+  glass.strokeStyle = id < 0 ? "#fff" : "#fff765";
+  glass.lineWidth = 5;
+  glass.stroke();
+}
+let origin: PointerEvent,
+  prev: PointerEvent,
+  dragging = false,
+  multi = false,
+  pinch = 0,
+  hold: number;
+const touches = new Map<number, PointerEvent>();
+function cancelGesture() {
+  window.clearTimeout(hold);
+  lens.hidden = true;
+  touches.clear();
+  prev = origin = null;
+  multi = dragging = false;
   pinch = 0;
+}
+canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
+  if (e.button !== 0) return;
   canvas.setPointerCapture(e.pointerId);
   touches.set(e.pointerId, e);
-  drag = e;
-  dist = 0;
-  pinch = 0;
+  if (touches.size > 1) {
+    multi = true;
+    window.clearTimeout(hold);
+    lens.hidden = true;
+    return;
+  }
+  origin = prev = e;
+  if (!home && turn >= 0)
+    hold = window.setTimeout(() => {
+      if (prev && !dragging && !multi) inspect(prev);
+    }, 310);
 };
 canvas.onpointermove = (e) => {
-  if (!drag) {
-    if (selected >= 0 && options.size) {
-      let p = options.get(hit(e)) || [];
+  if (!touches.has(e.pointerId)) {
+    if (!origin && selected >= 0 && options.size) {
+      const path = options.get(hit(e)) || [];
       cells.forEach((_, j) =>
-        rings.setColorAt(j, new T.Color(p.includes(j) ? "#fff458" : "#e6b977")),
+        rings.setColorAt(
+          j,
+          new T.Color(
+            path.includes(j)
+              ? "#fff458"
+              : ["#efba80", "#fff0fc", "#668cf2", "#d2b788"][pref.theme],
+          ),
+        ),
       );
       rings.instanceColor.needsUpdate = true;
       draw();
@@ -430,71 +568,57 @@ canvas.onpointermove = (e) => {
     return;
   }
   touches.set(e.pointerId, e);
-  let dx = e.clientX - drag.clientX,
-    dy = e.clientY - drag.clientY;
-  dist += Math.abs(dx) + Math.abs(dy);
-  if (touches.size === 2) {
-    let [a, b] = [...touches.values()],
-      d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-    if (pinch) scale(d / pinch);
-    pinch = d;
-    dist = 50;
-  } else if (dist > 6) {
-    angle -= dx * 0.007;
-    pitch = T.MathUtils.clamp(pitch + dy * 0.006, 0.524, 1.48);
+  if (multi) {
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()],
+        d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+      if (pinch) scale(d / pinch);
+      pinch = d;
+    }
+    return;
+  }
+  if (!lens.hidden) {
+    inspect(e);
+    return;
+  }
+  if (
+    Math.hypot(e.clientX - origin.clientX, e.clientY - origin.clientY) >
+    (e.pointerType === "touch" ? 11 : 6)
+  )
+    dragging = true;
+  if (dragging) {
+    window.clearTimeout(hold);
+    angle -= (e.clientX - prev.clientX) * 0.007;
+    pitch = T.MathUtils.clamp(
+      pitch + (e.clientY - prev.clientY) * 0.006,
+      0.524,
+      1.48,
+    );
     draw();
   }
-  drag = e;
+  prev = e;
 };
 function scale(k) {
   zoom = T.MathUtils.clamp(zoom * k, 0.7, 2.6);
   draw();
 }
 canvas.onwheel = (e) => scale(Math.exp(-e.deltaY * 0.001));
-canvas.onpointercancel = () => {
-  drag = null;
-  touches.clear();
+canvas.onpointercancel = cancelGesture;
+canvas.onlostpointercapture = (e) => {
+  if (touches.has(e.pointerId)) cancelGesture();
 };
-function hit(e) {
-  let ray = new T.Raycaster();
-  ray.setFromCamera(
-    new T.Vector2(
-      (e.offsetX / canvas.clientWidth) * 2 - 1,
-      1 - (e.offsetY / canvas.clientHeight) * 2,
-    ),
-    cam,
-  );
-  let hits = ray.intersectObjects([balls, holes], false);
-  if (hits.length && hits[0].point.y > -0.15)
-    return hits[0].object === balls
-      ? slots.indexOf(hits[0].instanceId)
-      : hits[0].instanceId;
-  let best = 22,
-    id = -1;
-  points.forEach((p, i) => {
-    let a = p.clone().project(cam),
-      d = Math.hypot(
-        ((1 + a.x) * canvas.clientWidth) / 2 - e.offsetX,
-        ((1 - a.y) * canvas.clientHeight) / 2 - e.offsetY,
-      );
-    if (d < best) {
-      best = d;
-      id = i;
-    }
-  });
-  return id;
-}
+window.addEventListener("blur", cancelGesture);
 export function input(fn) {
   canvas.onpointerup = (e) => {
-    touches.delete(e.pointerId);
-    if (drag && dist < 7) {
-      fn(hit(e));
-    }
-    drag = null;
+    if (!touches.delete(e.pointerId) || touches.size) return;
+    const tap = !multi && !dragging && origin;
+    const target = tap ? hit(lens.hidden ? origin : e) : -1;
+    cancelGesture();
+    if (tap) fn(target);
   };
 }
 setInterval(() => {
-  if (home && !drag) {
+  if (home && !origin) {
     angle += 0.002;
     draw();
   }
