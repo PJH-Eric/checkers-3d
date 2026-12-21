@@ -1,4 +1,4 @@
-import { boardFrame } from "./framing.ts";
+import { boardFrame, fitPitch } from "./framing.ts";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { cells, start, paths } from "./shared/game.ts";
@@ -35,7 +35,7 @@ try {
     const rect = await canvas.boundingBox();
     function at(i, h = 0.4) {
       const { x, z } = cells[i],
-        a = 0.96;
+        a = fitPitch(rect.width, rect.height);
       const { distance, offsetY } = boardFrame(rect.width, rect.height, a);
       const d = distance - z * Math.cos(a) - h * Math.sin(a);
       const k = rect.height / 2 / Math.tan((16 * Math.PI) / 180) / d;

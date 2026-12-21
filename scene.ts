@@ -1,4 +1,4 @@
-import { boardFrame } from "./framing";
+import { boardFrame, fitPitch } from "./framing";
 import * as T from "three";
 import {
   cells,
@@ -184,6 +184,7 @@ function animate(path, token) {
   requestAnimationFrame(tick);
 }
 let angle = 0,
+  autoPitch = true,
   pitch = 0.96,
   zoom = 1,
   home = false,
@@ -191,7 +192,7 @@ let angle = 0,
   selected = -1;
 export function reset(seat = 0) {
   angle = (seat * Math.PI) / 3;
-  pitch = 0.96;
+  autoPitch = true;
   zoom = 1;
   draw();
 }
@@ -199,7 +200,9 @@ function draw() {
   let w = el.clientWidth,
     h = el.clientHeight;
   if (!w || !h) return;
-  const { distance, offsetY } = boardFrame(w, h, pitch, zoom);
+  const playing = document.body.dataset.screen === "play";
+  if (autoPitch) pitch = playing ? fitPitch(w, h) : 0.96;
+  const { distance, offsetY } = boardFrame(w, h, pitch, zoom, playing);
   cam.setViewOffset(w, h, 0, offsetY, w, h);
   cam.position
     .set(
@@ -504,6 +507,7 @@ canvas.onpointermove = (e) => {
   if (dragging) {
     window.clearTimeout(hold);
     angle -= (e.clientX - prev.clientX) * 0.007;
+    autoPitch = false;
     pitch = T.MathUtils.clamp(
       pitch + (e.clientY - prev.clientY) * 0.006,
       0.524,

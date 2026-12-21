@@ -1,21 +1,27 @@
-// Project the rim and the tallest back-row piece, leaving room for the bevel.
+export function fitPitch(width: number, height: number) {
+  return Math.asin(Math.min(0.945, Math.max(0.72, height / width - 0.065)));
+}
+// Keep every badge and raised pawn inside the frame, cropping only the decorative rim.
 export function boardFrame(
   width: number,
   height: number,
   pitch: number,
   zoom = 1,
+  playing = true,
 ) {
   const sin = Math.sin(pitch),
     cos = Math.cos(pitch);
   const focal = height / (2 * Math.tan((16 * Math.PI) / 180));
-  const margin = Math.max(4, Math.min(width, height) * 0.012);
+  const margin = playing ? 1.5 : 4;
+  const radius = playing ? 9.42 : 10;
+  const bevel = playing ? 0 : 0.71;
   const top = (d: number) =>
     Math.max(
-      (10 * sin) / (d + 10 * cos),
+      (radius * sin) / (d + radius * cos),
       (9 * sin + 1.6 * cos) / (d + 9 * cos - 1.6 * sin),
     );
   const bottom = (d: number) =>
-    (10 * sin + 0.71 * cos) / (d - 10 * cos + 0.71 * sin);
+    (radius * sin + bevel * cos) / (d - radius * cos + bevel * sin);
   const limit = (height - 2 * margin) / focal;
   let low = 11,
     high = 40;
@@ -24,7 +30,10 @@ export function boardFrame(
     if (top(mid) + bottom(mid) > limit) low = mid;
     else high = mid;
   }
-  const horizontal = Math.hypot(10 * cos, (10 * focal) / (width / 2 - margin));
+  const horizontal = Math.hypot(
+    radius * cos,
+    (radius * focal) / (width / 2 - margin),
+  );
   const fit = Math.max(horizontal, high);
   return {
     distance: fit / zoom,
