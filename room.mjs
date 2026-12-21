@@ -26,7 +26,7 @@ try {
   await p.screenshot({ path: "screens/lobby.png" });
   await p.tap("#quick");
   await p.tap('[id="bot:1:4"]');
-  await p.waitForSelector('p:text("神話")');
+  await p.waitForSelector('.seat span:text("神話")');
   await p.tap("#toggleChat");
   await p.fill("#msg", "Hi");
   await p.tap("#say");

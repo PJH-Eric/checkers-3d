@@ -53,9 +53,13 @@ let g = start(),
   cursor = -1;
 const ui = document.querySelector("main");
 import { pref, defaults, t, read, save, sound } from "./prefs";
-let panel = matchMedia(
-    "(min-width:1100px) and (min-aspect-ratio: 3/2)",
-  ).matches,
+const roomy = matchMedia("(min-width:1100px) and (min-aspect-ratio: 3/2)");
+roomy.addEventListener("change", () => {
+  panel = roomy.matches;
+  const summary = ui.querySelector("aside");
+  if (summary) summary.hidden = !panel;
+});
+let panel = roomy.matches,
   popup = "",
   records = read("records", []);
 if (!Array.isArray(records)) records = [];
@@ -110,13 +114,15 @@ function modal() {
           .map(([k, v]) =>
             btn(
               k,
-              t(v) +
-                "　" +
+              "<span>" +
+                t(v) +
+                "</span><span>" +
                 (typeof pref[k] === "boolean"
                   ? pref[k]
                     ? "●"
                     : "○"
-                  : pref[k] + (k === "quality" ? 1 : 0)),
+                  : pref[k] + (k === "quality" ? 1 : 0)) +
+                "</span>",
             ),
           )
           .join("") +
@@ -181,6 +187,11 @@ const btn = (id, label, cls = "") =>
 function name(i) {
   if (online && room) return esc(room.seats[i]?.name) + " P" + (i + 1);
   return i ? "CPU " + i + " · " + t(names[levels[i]]) : t("你");
+}
+function clockText() {
+  if (!room.limit) return "∞";
+  const elapsed = Math.max(0, Date.now() + offset - room.at);
+  return Math.max(0, Math.ceil(room.limit - elapsed / 1000)) + "s";
 }
 function render() {
   if (mode !== "play") {
@@ -268,7 +279,9 @@ function render() {
               name(g.turn) +
               "</span>" +
               (online
-                ? "<span id=clock></span>" +
+                ? "<span id=clock>" +
+                  clockText() +
+                  "</span>" +
                   (room.auto
                     ? "<span class=timeout>" + t("逾時代走") + "</span>"
                     : "")
@@ -386,7 +399,7 @@ function action(id) {
   }
   if (id === "rabbit" || id === "turtle") {
     opened = false;
-    if (innerWidth < 1100) panel = false;
+    if (!roomy.matches) panel = false;
     if (!canUse()) return;
     resetHand();
     card = id;
@@ -404,7 +417,10 @@ function action(id) {
       move(sel, target, card);
     return;
   }
-  if (id === "panel") panel = !panel;
+  if (id === "panel") {
+    panel = !panel;
+    if (panel) opened = false;
+  }
   if (id === "toggleChat") panel = false;
   if (net(id)) return;
   if (["settings", "lang", "records", "help"].includes(id)) popup = id;
@@ -489,6 +505,7 @@ function pick(j) {
   )
     return;
   if (casting || popup) return;
+  if (!roomy.matches) panel = false;
   if (card) {
     if (!canUse()) return;
     if (sel >= 0 && cardTargets(g, card, sel).has(j)) target = j;
@@ -519,6 +536,10 @@ document.onkeydown = (e) => {
   }
   if (popup) {
     if (e.key === "Escape") action("close");
+    return;
+  }
+  if (opened && online && room) {
+    if (e.key === "Escape") action("toggleChat");
     return;
   }
   if (mode !== "play" || count || g.turn < 0 || casting) return;
@@ -652,6 +673,7 @@ function connect() {
       return;
     }
     if (m.error) {
+      if (m.error === "illegal") resetHand();
       notice = { closed: "房間已關閉", expired: "已失效", illegal: "無效操作" }[
         m.error
       ];
@@ -725,9 +747,10 @@ setInterval(() => {
   }
   let clock = document.querySelector("#clock");
   if (clock) {
-    let sec = Math.max(0, Math.ceil(left + room.limit));
-    if (room.limit && sec <= 10 && clock.textContent !== sec + "s") sound(280);
-    clock.textContent = room.limit ? sec + "s" : "∞";
+    const value = clockText();
+    if (room.limit && parseInt(value) <= 10 && clock.textContent !== value)
+      sound(280);
+    clock.textContent = value;
   }
 }, 150);
 function net(id) {
@@ -856,9 +879,9 @@ function networkView() {
       rooms
         .map(
           (r) =>
-            "<p>" +
+            '<p class="seat"><span>' +
             esc(r.title) +
-            " " +
+            "</span>" +
             r.taken +
             "/" +
             r.n +
@@ -866,29 +889,33 @@ function networkView() {
             t(r.active ? "對局中" : "等待中") +
             "</p>" +
             (r.taken < r.n && !r.active ? btn("join:" + r.id, "加入") : "") +
-            btn("watch:" + r.id, "觀戰"),
+            btn(
+              "watch:" + r.id,
+              "觀戰",
+              r.taken < r.n && !r.active ? "" : "wide",
+            ),
         )
         .join("") +
       "</article>"
     );
   return (
     top +
-    "<article class=lobby><h2>" +
+    '<article class="lobby waiting"><h2>' +
     esc(room.title) +
     "</h2>" +
     room.seats
       .map(
         (s, i) =>
-          "<p class=seat>P" +
+          "<p class=seat><b>P" +
           (i + 1) +
-          " " +
+          "</b><span>" +
           (s
             ? esc(s.name) +
               (s.ready ? " ✓" : "") +
               (s.offline ? " ○" : "") +
               (s.level != null ? " " + t(names[s.level]) : "")
             : "—") +
-          "</p>" +
+          "</span></p>" +
           (room.me === room.host && (!s || s.level != null)
             ? "<div class=bots>" +
               names.map((v, k) => btn("bot:" + i + ":" + k, v)).join("") +
@@ -901,7 +928,7 @@ function networkView() {
     (room.tokens
       ? btn("copy:join", "邀請") +
         btn("copy:watch", "觀戰連結") +
-        btn("revoke", "撤銷重發")
+        btn("revoke", "撤銷重發", "wide")
       : "") +
     btn("leave", "離開房間") +
     "</article>"

@@ -1,0 +1,119 @@
+import { chromium } from "playwright";
+import { preview } from "vite";
+import { mkdirSync } from "node:fs";
+import assert from "node:assert/strict";
+mkdirSync("screens", { recursive: true });
+const server = await preview({ preview: { port: 3116 } });
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--enable-unsafe-swiftshader"],
+});
+const sizes = [
+  [320, 568],
+  [568, 320],
+  [375, 667],
+  [667, 375],
+  [390, 844],
+  [844, 390],
+  [768, 1024],
+  [1024, 768],
+  [1280, 720],
+  [1440, 900],
+];
+try {
+  const page = await browser.newPage({ hasTouch: true });
+  page.setDefaultTimeout(7000);
+  const errors = new Set();
+  page.on("pageerror", (e) => errors.add(e.message));
+  await page.goto(server.resolvedUrls.local[0]);
+  let checks = 0;
+  async function inspect(screen, lang) {
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(60);
+      const issues = await page.evaluate(() => {
+        const problems = [];
+        const el = (s) => document.querySelector(s);
+        const bounds = (node) => node.getBoundingClientRect();
+        for (const node of document.querySelectorAll(
+          "main>article,main>nav,main>header,aside,.hand,.shade article,main button,.lobby,input,.art span",
+        )) {
+          const b = bounds(node);
+          if (!b.width || !b.height) continue;
+          if (node.scrollWidth > node.clientWidth + 2)
+            problems.push(
+              (node.id || node.className || node.tagName) +
+                " width " +
+                node.scrollWidth +
+                "/" +
+                node.clientWidth,
+            );
+          if (b.left < -1 || b.right > innerWidth + 1)
+            problems.push(
+              (node.id || node.className || node.tagName) + " horizontal",
+            );
+          if (
+            !node.closest("article") &&
+            node.tagName !== "BUTTON" &&
+            (b.bottom > innerHeight + 1 || b.top < -1)
+          )
+            problems.push(
+              (node.id || node.className || node.tagName) + " vertical",
+            );
+        }
+        const b = bounds(el("#stage"));
+        const h = el(".hand");
+        if (h) {
+          const r = bounds(h);
+          if (r.top < b.bottom - 4 && r.left < b.right - 4)
+            problems.push("tray bounds");
+        }
+        if (
+          el("main>header") &&
+          bounds(el("main>header")).right > bounds(el("main>nav")).left &&
+          bounds(el("main>header")).top < bounds(el("main>nav")).bottom
+        )
+          problems.push("header");
+        return problems;
+      });
+      for (const problem of issues)
+        errors.add(screen + " " + lang + " " + width + " " + problem);
+      if (
+        ((lang === 2 && width === 320) || (lang === 0 && width === 844)) &&
+        ["setup", "aim", "settings", "home"].includes(screen)
+      )
+        await page.screenshot({
+          path: "screens/" + screen + "-" + width + ".png",
+        });
+      checks++;
+    }
+  }
+  for (const lang of [0, 1, 2]) {
+    await page.tap("#lang");
+    await page.tap("#lang" + lang);
+    await inspect("home", lang);
+    for (const key of ["help", "settings", "records"]) {
+      await page.tap("#" + key);
+      await inspect(key, lang);
+      await page.tap("#close");
+    }
+    await page.tap("#solo");
+    if (lang === 0) await page.tap("#num");
+    await inspect("setup", lang);
+    await page.tap("#start");
+    await page.waitForSelector("strong", { state: "hidden" });
+    await inspect("play", lang);
+    await page.tap("#rabbit");
+    for (const key of ["ArrowRight", "Enter", "ArrowRight", "Enter"])
+      await page.keyboard.press(key);
+    await page.waitForSelector("#cast");
+    await inspect("aim", lang);
+    await page.tap("#cancelCard");
+    await page.tap("#exit");
+  }
+  console.log(checks, "checks", [...errors].slice(0, 35));
+  assert.equal(errors.size, 0);
+} finally {
+  await browser.close();
+  await server.close();
+}

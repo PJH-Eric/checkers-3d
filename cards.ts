@@ -43,7 +43,7 @@ export function hand(
       ? t(card === "rabbit" ? "選自己的棋子" : "選對手的棋子")
       : target < 0
         ? t("選亮起的空格")
-        : t("出卡即結束回合，無法悔棋");
+        : t("出卡即換手，不可悔棋");
   return (
     '<div class="hand aim">' +
     art(card) +

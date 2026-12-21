@@ -51,7 +51,7 @@ const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 選自己的棋子|选自己的棋子|Pick your piece
 選對手的棋子|选对手的棋子|Pick a rival piece
 選亮起的空格|选亮起的空格|Pick a lit space
-出卡即結束回合，無法悔棋|出卡即结束回合，无法悔棋|Ends your turn. No undo.
+出卡即換手，不可悔棋|出卡即换手，不可悔棋|Ends turn. No undo.
 確認出卡|确认出卡|Play card
 取消|取消|Cancel
 每局只能用一張卡，出卡後立即換手，不能悔回出卡前。|每局只能用一张卡，出卡后立即换手，不能悔回出卡前。|Play one card per game. It ends your turn and cannot be undone.

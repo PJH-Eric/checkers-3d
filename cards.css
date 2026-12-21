@@ -350,3 +350,46 @@ html:not([lang="zh-Hant"]) .art {
 #spell.still .spark {
   display: none;
 }
+#cancelCard {
+  background: #fff6e5;
+  color: #44212a;
+  border: 1px solid #d9ae7b;
+}
+.hand.aim [aria-live] {
+  text-wrap: balance;
+}
+@media (min-aspect-ratio: 3/2) {
+  .hand.aim {
+    width: clamp(158px, 17vw, 222px);
+    padding: 8px 4px;
+  }
+  .hand.aim [aria-live] {
+    font-size: 13px;
+  }
+  .hand.aim button {
+    font-size: 13px;
+    padding: 6px;
+  }
+}
+@media (max-width: 390px) {
+  body:has(footer) .hand.aim {
+    --face: 56px;
+    font-size: 12px;
+  }
+  body:has(footer) .hand.aim button {
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+}
+@media (max-width: 340px) {
+  body:has(footer) .hand.aim {
+    width: calc(100vw - 72px);
+    gap: 5px;
+    padding: 6px;
+  }
+}
+@media (max-height: 400px) and (min-aspect-ratio: 3/2) {
+  .hand.aim {
+    flex-wrap: nowrap;
+  }
+}

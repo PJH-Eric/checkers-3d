@@ -201,6 +201,7 @@ function handle(c, m) {
     a !== "move" ||
     r.g.turn !== i ||
     Date.now() < r.at ||
+    (r.limit > 0 && Date.now() >= r.at + r.limit * 1000) ||
     m.count !== r.g.count ||
     !advance(r, m.i, m.j, false, m.card)
   )
