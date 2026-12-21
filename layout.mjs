@@ -127,6 +127,8 @@ try {
     await page.tap("#start");
     await page.waitForSelector("strong", { state: "hidden" });
     await inspect("play", lang);
+    await page.tap(".hand summary");
+    await inspect("deck", lang);
     await page.tap("#rabbit");
     for (const key of ["ArrowRight", "Enter", "ArrowRight", "Enter"])
       await page.keyboard.press(key);

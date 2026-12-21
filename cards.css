@@ -393,3 +393,92 @@ html:not([lang="zh-Hant"]) .art {
     flex-wrap: nowrap;
   }
 }
+details.hand {
+  display: block;
+  padding: 0 8px;
+  border-radius: 15px;
+}
+.hand summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  list-style: none;
+}
+.hand summary::-webkit-details-marker {
+  display: none;
+}
+.hand summary::before {
+  content: "";
+  width: 18px;
+  height: 24px;
+  border-radius: 4px;
+  background: url("/cards.png") left center/200% 100%;
+  box-shadow:
+    0 0 0 1px #ffda96,
+    -4px 2px #8470ac,
+    -5px 2px #f4d188;
+  transform: rotate(9deg);
+  margin-right: 2px;
+}
+.hand summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  transform: translateY(2px) rotate(-45deg);
+}
+.hand[open] summary::after {
+  transform: translateY(-2px) rotate(135deg);
+}
+.hand summary:focus-visible {
+  outline: 2px solid #fff6ac;
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding-bottom: 9px;
+}
+.hand:is(details:not([open]), .spent) {
+  width: 112px;
+  --face: 32px;
+  font-size: 13px;
+  gap: 6px;
+  min-height: 46px;
+  padding: 0 5px;
+  flex-wrap: nowrap;
+}
+@media (aspect-ratio < 6/5) {
+  body.has-hand:has(.hand:is(details:not([open]), .spent)) {
+    --tray: calc(var(--bottom) + 50px);
+  }
+}
+@media (aspect-ratio >= 6/5) {
+  .has-hand:has(.hand:is(details:not([open]), .spent)) #stage {
+    right: calc(var(--side) + 118px);
+  }
+}
+@media (aspect-ratio < 6/5) {
+  body.has-hand:has(details.hand[open]) {
+    --deck-face: clamp(62px, 13dvh, 100px);
+    --tray: calc(var(--bottom) + var(--deck-face) + 80px);
+  }
+  details.hand[open] {
+    --face: var(--deck-face);
+    width: max(158px, calc(var(--face) * 1.5 + 32px));
+  }
+}
+details.hand:not([open]) .choices {
+  display: none;
+}

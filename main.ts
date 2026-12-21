@@ -621,6 +621,17 @@ document.onkeydown = (e) => {
     return;
   }
   if (mode !== "play" || count || g.turn < 0 || casting) return;
+  const deck = ui.querySelector<HTMLDetailsElement>("details.hand");
+  if (deck?.open && e.key === "Escape") {
+    deck.open = false;
+    deck.querySelector("summary").focus();
+    return;
+  }
+  if (
+    (e.target as HTMLElement)?.closest("details.hand") &&
+    (e.key === "Enter" || e.key === " ")
+  )
+    return;
   if (card && e.key === "Escape") {
     action("cancelCard");
     return;

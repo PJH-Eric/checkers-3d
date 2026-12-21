@@ -29,6 +29,21 @@ try {
       owner = card === "rabbit" ? 0 : 1;
     const i = g.b.indexOf(owner),
       j = cells.findIndex((x) => !x.q && !x.r);
+    assert(!(await p.isVisible("#rabbit")));
+    await p.tap(".hand summary");
+    await p.keyboard.press("Escape");
+    assert(!(await p.isVisible("#rabbit")));
+    await p.tap(".hand summary");
+    await p.evaluate(async () => {
+      const img = new Image();
+      img.src = "/cards-tw.png";
+      await img.decode();
+    });
+    await p.screenshot({ path: "screens/deck-" + card + ".png" });
+    await p.tap("#" + card);
+    await p.tap("#cancelCard");
+    await p.tap(".hand summary");
+    await p.tap("#" + card);
     const rect = await p.locator("#stage canvas").boundingBox();
     function at(i, h = 0.4) {
       const { x, z } = cells[i],
@@ -46,9 +61,6 @@ try {
         ),
       ];
     }
-    await p.tap("#" + card);
-    await p.tap("#cancelCard");
-    await p.tap("#" + card);
     await p.touchscreen.tap(...at(i));
     assert.equal(
       await p.getAttribute("#stage canvas", "data-selected"),

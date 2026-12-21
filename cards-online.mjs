@@ -47,13 +47,14 @@ try {
   await watch.waitForSelector("#leave");
   await host.tap("#ready");
   await rival.tap("#ready");
-  await host.waitForSelector("#rabbit:enabled");
+  await host.waitForSelector("details.hand:has(#rabbit:enabled)");
   assert.equal(await watch.locator(".hand").count(), 0);
   assert(await rival.isDisabled("#rabbit"));
   for (const [p, card] of [
     [host, "rabbit"],
     [rival, "turtle"],
   ]) {
+    await p.tap(".hand summary");
     await p.tap("#" + card);
     for (const key of ["ArrowRight", "Enter", "ArrowRight", "Enter"])
       await p.keyboard.press(key);

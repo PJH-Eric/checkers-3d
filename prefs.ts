@@ -46,6 +46,7 @@ const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 神話|神话|Mythic
 兔子卡|兔子卡|Rabbit
 烏龜卡|乌龟卡|Turtle
+道具卡|道具卡|Cards
 每局二選一|每局二选一|One card per game
 已使用|已使用|Used
 選自己的棋子|选自己的棋子|Pick your piece

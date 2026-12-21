@@ -21,7 +21,9 @@ export function hand(
     return '<div class="hand spent">' + art(spent) + t("已使用") + "</div>";
   if (!card)
     return (
-      '<div class="hand">' +
+      '<details class="hand"><summary>' +
+      t("道具卡") +
+      '</summary><div class="choices">' +
       (["rabbit", "turtle"] as Card[])
         .map(
           (key) =>
@@ -36,7 +38,7 @@ export function hand(
         .join("") +
       "<small>" +
       t("每局二選一") +
-      "</small></div>"
+      "</small></div></details>"
     );
   const instruction =
     sel < 0
