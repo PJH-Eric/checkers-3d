@@ -171,13 +171,13 @@ const torus = (radius, tube, angle = -Math.PI / 2) =>
 const trims = [
   torus(0.435, 0.011),
   torus(0.395, 0.043),
-  torus(0.505, 0.032, -1.12).rotateZ(0.36),
+  torus(0.505, 0.032, 0.22).rotateY(-0.38),
   torus(0.405, 0.029),
 ];
 const crowns = [
   torus(0.159, 0.012),
   torus(0.19, 0.022),
-  torus(0.561, 0.009, -1.12).rotateZ(0.36),
+  torus(0.561, 0.009, 0.22).rotateY(-0.38),
   torus(0.294, 0.025),
 ];
 const balls = batch(
