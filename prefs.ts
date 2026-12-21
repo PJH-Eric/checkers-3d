@@ -1,0 +1,57 @@
+export function read(k,d){try{return JSON.parse(localStorage.getItem('star1:'+k))??d}catch{return d}}
+export function save(k,v){try{localStorage.setItem('star1:'+k,JSON.stringify(v))}catch{}}
+export const defaults={lang:0,theme:0,quality:1,hints:true,assist:false,quiet:false,rotate:true,vibrate:true,music:false,fx:true,mvol:2,vol:3,chat:true}
+export const pref={...defaults,...read('prefs',{})}
+const dict=`3D 跳棋|3D 跳棋|3D Chinese Checkers
+幼幼班|幼幼班|Junior
+簡單|简单|Easy
+普通|普通|Normal
+困難|困难|Hard
+你|你|You
+一個人玩|一个人玩|Solo game
+跟別人玩|跟别人玩|Play online
+怎麼玩|怎么玩|How to play
+單機設定|单机设置|Solo setup
+開始|开始|Start
+首頁|首页|Home
+對局結果|对局结果|Results
+步|步| moves
+跳|跳| jumps
+最長|最长|Longest
+再來一局|再来一局|Play again
+回到房間|回到房间|Room
+輪到|轮到|Turn
+悔棋|悔棋|Undo
+遊戲大廳|游戏大厅|Arcade
+設定|设置|Settings
+胡桃木|胡桃木|Walnut
+糖果|糖果|Candy
+星空|星空|Cosmos
+大理石|大理石|Marble
+畫質|画质|Quality
+落子提示|落子提示|Hints
+色彩輔助|色彩辅助|Symbols
+減少動態|减少动态|Reduce motion
+自動轉向|自动转向|Face my camp
+震動|振动|Vibration
+背景音樂|背景音乐|Music
+音效|音效|Effects
+音樂音量|音乐音量|Music volume
+音效音量|音效音量|Effects volume
+大廳聊天|大厅聊天|Lobby chat
+恢復預設|恢复默认|Reset settings
+選自己的棋子，將全部 15 顆送到對面。|选自己的棋子，将全部 15 颗送到对面。|Move all 15 of your pieces to the opposite camp.
+走到相鄰空格，或跳過一顆棋。選綠色終點可連跳。|走到相邻空格，或跳过一颗棋。选绿色终点可连跳。|Step one space or hop over one piece. Green targets chain hops.
+拖曳旋轉，雙指縮放，雙擊重置。|拖动旋转，双指缩放，双击重置。|Drag to orbit, pinch to zoom, double tap to reset.
+戰績|战绩|Records
+勝|胜| wins
+清除|清除|Clear`
+export function t(s){return dict.split('\n').find(x=>x.startsWith(s+'|'))?.split('|')[pref.lang]||s}
+let audio,beat=0
+document.addEventListener('pointerdown',()=>{audio??=new AudioContext();audio.resume()})
+export function sound(f=400,bgm=false){
+if(!audio||!(bgm?pref.music:pref.fx))return
+let o=audio.createOscillator(),a=audio.createGain(),now=audio.currentTime
+o.type=['sine','triangle','sine','triangle'][pref.theme];o.frequency.value=f
+a.gain.value=(bgm?pref.mvol:pref.vol)*.025;a.gain.exponentialRampToValueAtTime(.0001,now+(bgm?1.4:.19));o.connect(a).connect(audio.destination);o.start();o.stop(now+1.5)}
+setInterval(()=>sound([[220,330,392,494,440,330,294,247],[523,659,784,880,784,659,587,392],[147,220,277,330,440,330,277,220],[196,294,392,494,587,494,440,294]][pref.theme][beat++%8],true),480)

@@ -16,6 +16,9 @@ m.rotation.x=Math.PI/2;m.position.y=-.05;s.add(m)}
 function batch(geo,mat){let m=new T.InstancedMesh(geo,mat,181);m.frustumCulled=false;s.add(m);return m}
 let holes=batch(new T.CylinderGeometry(.397,.4,.09,32),new T.MeshStandardMaterial()),balls=batch(new T.SphereGeometry(.437,32,20),new T.MeshPhongMaterial({shininess:62,specular:0xffffff})),rings=batch(new T.TorusGeometry(.406,.035,8,32).rotateX(Math.PI/2),new T.MeshBasicMaterial())
 export const colors=['#008486','#df4232','#7244c9']
+import {pref} from './prefs'
+let lastTheme=-1
+const marks=[3,4,32].reverse().map((n,i)=>batch(new T.CircleGeometry(.105,[32,3,4][i]).rotateX(-Math.PI/2),new T.MeshBasicMaterial()))
 let angle=0,pitch=.96,zoom=1,home=false,points=[],selected=-1
 export function reset(seat=0){angle=seat*Math.PI/3;pitch=.96;zoom=1;draw()}
 function draw(){
@@ -28,14 +31,23 @@ r.render(s,cam)
 }
 new ResizeObserver(()=>{r.setPixelRatio(Math.min(devicePixelRatio,2));r.setSize(el.clientWidth,el.clientHeight);draw()}).observe(el)
 export function paint(g,i=-1,hints=true,menu=false,cursor=-1){
-home=menu;selected=i
+home=menu&&!pref.quiet;
+let th=pref.theme
+if(lastTheme!==th){
+lastTheme=th
+slab.material.map=th===0?tex:null;slab.material.color.set(['#ffffff','#ffb6cc','#253362','#eeeae4'][th]);slab.material.needsUpdate=true
+balls.material.shininess=[72,25,100,140][th]
+colors.splice(0,3,...[['#008486','#df4232','#7244c9'],['#00aac9','#f22b83','#843be2'],['#28cce9','#ff538e','#ffbd29'],['#b47913','#68869c','#b34821']][th])}
+r.setPixelRatio(Math.min(pref.quality+1,devicePixelRatio))
+selected=i
 let opts=i>=0&&hints?paths(g.b,i):new Map()
 points=cells.map(({x,z,camp},j)=>{
-let v=g.b[j],y=v<0?0:i===j?.92:.4
+let v=g.b[j],y=v<0?0:i===j&&!pref.quiet?.92:.4
 let pos=new T.Vector3(x,y,z)
+marks.forEach((m,k)=>{let scale=pref.assist?2:1;m.setMatrixAt(j,new T.Matrix4().makeScale(scale,scale,scale).setPosition(x,v===k?y+.44:-4,z));m.instanceMatrix.needsUpdate=true})
 for(let m of [holes,balls,rings]){
 m.setMatrixAt(j,new T.Matrix4().makeTranslation(x,m===balls?v<0?-3:y:m===rings?.014:-.05,z))
-m.setColorAt(j,new T.Color(m===balls?colors[v]||0:m===holes?opts.has(j)?opts.get(j).length>2?'#82ffaf':'#ffdc57':'#593623':cursor===j||i===j?'white':g.last.includes(j)?'#ffdc57':'#efba80'))
+m.setColorAt(j,new T.Color(m===balls?colors[v]||0:m===holes?opts.has(j)?opts.get(j).length>2?'#82ffaf':'#ffdc57':['#593623','#c26791','#0a1136','#777371'][th]:cursor===j||i===j?'white':g.last.includes(j)?'#ffdc57':['#efba80','#fff0fc','#668cf2','#d2b788'][th]))
 m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true}
 return pos})
 draw()
@@ -63,3 +75,4 @@ if(d<best){best=d;id=i}})
 fn(id)}
 drag=null}}
 setInterval(()=>{if(home&&!drag){angle+=.002;draw()}},50)
+
