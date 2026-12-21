@@ -1,3 +1,4 @@
+import { hopPose, moveTiming } from "./hops";
 import { boardFrame, fitPitch } from "./framing";
 import * as T from "three";
 import {
@@ -128,23 +129,37 @@ const glow = new T.Mesh(
 );
 s.add(glow);
 let board: number[] = [];
-function layoutPiece(j: number, x: number, y: number, z: number) {
+function layoutPiece(
+  j: number,
+  x: number,
+  y: number,
+  z: number,
+  tilt?: T.Matrix4,
+) {
   const th = pref.theme,
     v = board[j],
     slot = slots[j];
   if (slot === undefined) return;
   function place(m, index, dy, scale = 1) {
-    m.setMatrixAt(
-      index,
-      new T.Matrix4().makeScale(scale, scale, scale).setPosition(x, y + dy, z),
-    );
+    const pose = new T.Matrix4()
+      .makeScale(scale, scale, scale)
+      .setPosition(0, dy, 0);
+    if (tilt) pose.premultiply(tilt);
+    pose.elements[12] += x;
+    pose.elements[13] += y;
+    pose.elements[14] += z;
+    m.setMatrixAt(index, pose);
     m.instanceMatrix.needsUpdate = true;
   }
   place(balls, slot, 0);
   place(trim, slot, -0.06);
   place(crown, slot, th === 2 ? headHeight : 0.39);
   place(marks[v], markSlots[j], headHeight + 0.25, 1.28);
-  shadow.setMatrixAt(slot, new T.Matrix4().makeTranslation(x, 0.012, z));
+  const size = 1 / (1 + 0.45 * Math.max(0, y - 0.4));
+  shadow.setMatrixAt(
+    slot,
+    new T.Matrix4().makeScale(size, 1, size).setPosition(x, 0.012, z),
+  );
   shadow.instanceMatrix.needsUpdate = true;
 }
 let slots: number[] = [],
@@ -152,36 +167,100 @@ let slots: number[] = [],
 let lastQuality = -1;
 let lastTheme = -1,
   lastCount = 0,
-  frame = 0,
+  running: ReturnType<typeof animate> | null = null,
   options = new Map();
 import { sound } from "./prefs";
-function animate(path, token) {
-  let start = performance.now(),
-    step = -1;
-  function tick(now) {
-    if (token !== frame) return;
-    let progress = Math.max(0, (now - start) / 220),
-      k = Math.min(path.length - 2, Math.floor(progress)),
-      f = Math.min(1, progress - k),
-      j = path.at(-1);
-    if (step !== k) {
-      if (k) sound(420 + k * 65);
-      step = k;
-    }
-    let a = cells[path[k]],
-      b = cells[path[k + 1]];
-    let pos = new T.Matrix4().makeTranslation(
-      a.x + (b.x - a.x) * f,
-      0.4 + Math.sin(Math.PI * f) * 0.88,
-      a.z + (b.z - a.z) * f,
+const landingRing = new T.Mesh(
+  new T.RingGeometry(0.42, 0.48, 56).rotateX(-Math.PI / 2),
+  new T.MeshBasicMaterial({ transparent: true, depthWrite: false }),
+);
+landingRing.visible = false;
+const trail = new T.InstancedMesh(
+  new T.SphereGeometry(1, 8, 6),
+  new T.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.83,
+    depthWrite: false,
+  }),
+  8,
+);
+trail.frustumCulled = false;
+trail.visible = false;
+s.add(landingRing, trail);
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+export function motionEnabled() {
+  return !pref.quiet && !reducedMotion.matches;
+}
+function animate(path: number[], raised: boolean) {
+  const start = performance.now(),
+    timing = moveTiming(path),
+    j = path.at(-1);
+  let sounded = -1;
+  const pose = (now: number) => {
+    const ms = Math.max(0, now - start);
+    const { k, progress, lift, lean, landed, ripple, done } = hopPose(
+      ms,
+      timing,
     );
-    const { x, y, z } = new T.Vector3().setFromMatrixPosition(pos);
-    layoutPiece(j, x, y, z);
+    const a = cells[path[k]],
+      b = cells[path[k + 1]];
+    const axis = new T.Vector3(b.z - a.z, 0, a.x - b.x).normalize();
+    const initial = raised ? 0.26 * Math.max(0, 1 - ms / 100) : 0;
+    layoutPiece(
+      j,
+      a.x + (b.x - a.x) * progress,
+      0.4 + lift + initial,
+      a.z + (b.z - a.z) * progress,
+      new T.Matrix4().makeRotationAxis(axis, lean),
+    );
+    const lightColor = ["#ffe19b", "#fff2fa", "#9cffff", "#ffdc83"][pref.theme];
+    trail.visible =
+      timing.jumping && pref.quality > 0 && ms < timing.landing + 100;
+    if (trail.visible) {
+      trail.material.color.set(lightColor);
+      const dot = new T.Matrix4();
+      trail.count = 0;
+      for (let n = 1; n <= 8; n++) {
+        const time = ms - n * 13;
+        if (time < 0) break;
+        const last = hopPose(time, timing);
+        if (last.lift < 0.14) continue;
+        const from = cells[path[last.k]],
+          to = cells[path[last.k + 1]];
+        const radius = 0.09 * (1 - n / 10);
+        dot
+          .makeScale(radius, radius, radius)
+          .setPosition(
+            from.x + (to.x - from.x) * last.progress,
+            last.lift + 0.08,
+            from.z + (to.z - from.z) * last.progress,
+          );
+        trail.setMatrixAt(trail.count++, dot);
+      }
+      trail.instanceMatrix.needsUpdate = true;
+    }
+    landingRing.visible = landed >= 0 && ripple < 1;
+    if (landingRing.visible) {
+      const hit = cells[path[landed + 1]];
+      landingRing.position.set(hit.x, 0.048, hit.z);
+      landingRing.scale.setScalar(1 + 0.86 * ripple * (2 - ripple));
+      landingRing.material.color.set(lightColor);
+      landingRing.material.opacity = 0.95 * (1 - ripple) ** 2;
+    }
+    if (landed > sounded) {
+      sounded = landed;
+      sound(392 * 2 ** ([0, 2, 4, 7, 9, 12][Math.min(5, landed)] / 12));
+    }
+    if (done) running = null;
+  };
+  function tick(now: number) {
+    if (running !== pose) return;
+    pose(now);
     draw();
-    if (f < 1) requestAnimationFrame(tick);
-    else sound(460 + k * 65);
+    if (running) requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
+  return pose;
 }
 let angle = 0,
   autoPitch = true,
@@ -259,6 +338,7 @@ export function paint(
   if (r.getPixelRatio() !== Math.min(pref.quality + 1, devicePixelRatio))
     r.setPixelRatio(Math.min(pref.quality + 1, devicePixelRatio));
   marks.forEach((m) => (m.visible = pref.assist));
+  const raised = selected >= 0 && selected === g.last[0];
   selected = i;
   turn = g.turn;
   sources = card ? new Set(cardSources(g, card)) : null;
@@ -267,10 +347,18 @@ export function paint(
   if (home || turn < 0) cancelGesture();
   let opts = hints || card ? legal : new Map();
   options = opts;
-  let moving = !g.effect && g.count > 0 && g.count !== lastCount && !pref.quiet;
+  if (menu || g.effect || !motionEnabled() || g.count !== lastCount) {
+    landingRing.visible = trail.visible = false;
+    running =
+      !menu &&
+      !g.effect &&
+      motionEnabled() &&
+      g.count === lastCount + 1 &&
+      g.last.length > 1
+        ? animate(g.last, raised)
+        : null;
+  }
   lastCount = g.count;
-  frame++;
-  if (moving) animate(g.last, frame);
   board = g.b;
   slots = [];
   markSlots = [];
@@ -280,7 +368,7 @@ export function paint(
   if (i >= 0) glow.position.set(cells[i].x, 0.046, cells[i].z);
   points = cells.map(({ x, z }, j) => {
     let v = g.b[j],
-      y = v < 0 ? 0 : i === j && !pref.quiet ? 0.66 : 0.4;
+      y = v < 0 ? 0 : i === j && motionEnabled() ? 0.66 : 0.4;
     let pos = new T.Vector3(x, y, z);
     if (v >= 0) {
       slots[j] = balls.count++;
@@ -323,6 +411,7 @@ export function paint(
   });
   trim.count = crown.count = shadow.count = balls.count;
   if (balls.instanceColor) balls.instanceColor.needsUpdate = true;
+  running?.(performance.now());
   balls.boundingSphere = null;
   draw();
 }

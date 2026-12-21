@@ -2,7 +2,8 @@ import "./style.css";
 import { names } from "./shared/ai";
 import { start, play, remaining, paths } from "./shared/game";
 import { palettes } from "./camps";
-import { paint, input, reset } from "./scene";
+import { moveTiming } from "./hops";
+import { paint, input, reset, motionEnabled } from "./scene";
 import {
   cardSources,
   cardTargets,
@@ -439,7 +440,12 @@ function turn() {
         },
         Math.max(
           0,
-          Math.min(1450, Math.max(470, 220 * (g.last.length - 1) + 100)) -
+          Math.max(
+            470,
+            motionEnabled() && !g.effect && g.last.length > 1
+              ? moveTiming(g.last).duration
+              : 0,
+          ) -
             Date.now() +
             since,
         ),
@@ -628,7 +634,8 @@ document.onkeydown = (e) => {
     return;
   }
   if (
-    (e.target as HTMLElement)?.closest("details.hand") &&
+    e.target instanceof Element &&
+    e.target.closest("details.hand") &&
     (e.key === "Enter" || e.key === " ")
   )
     return;
