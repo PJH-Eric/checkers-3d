@@ -61,10 +61,6 @@ let holes = batch(
     new T.CylinderGeometry(0.397, 0.4, 0.09, 32),
     new T.MeshStandardMaterial(),
   ),
-  balls = batch(
-    new T.SphereGeometry(0.437, 32, 20),
-    new T.MeshPhongMaterial({ shininess: 62, specular: 0xffffff }),
-  ),
   rings = batch(
     new T.TorusGeometry(0.406, 0.035, 8, 32).rotateX(Math.PI / 2),
     new T.MeshBasicMaterial(),
@@ -84,10 +80,168 @@ light.shadow.camera.updateProjectionMatrix();
 light.shadow.mapSize.set(1024, 1024);
 light.shadow.bias = -0.0005;
 r.shadowMap.type = T.PCFShadowMap;
-slab.receiveShadow = holes.receiveShadow = balls.castShadow = true;
-const studio = new T.CubeTexture([stone, stone, wood, stone, wood, stone]);
+slab.receiveShadow = holes.receiveShadow = true;
+// Build highlights from a studio light box, independent of external textures.
+const studio = new T.CubeTexture(
+  Array.from({ length: 6 }, (_, i) => {
+    const face = document.createElement("canvas");
+    face.width = face.height = 256;
+    const c = face.getContext("2d"),
+      gradient = c.createLinearGradient(0, 0, 0, 256);
+    for (const [y, col] of [
+      [0, "#b7cee7"],
+      [0.35, "#fffaf0"],
+      [0.54, "#263349"],
+      [0.64, "#192439"],
+      [1, "#d7b695"],
+    ] as const)
+      gradient.addColorStop(y, col);
+    c.fillStyle = gradient;
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = i === 2 ? "#fff" : "#fcf7ed";
+    c.fillRect(34, 18, 54, 90);
+    c.fillRect(99, 18, 20, 90);
+    return face;
+  }),
+);
 studio.colorSpace = T.SRGBColorSpace;
 studio.needsUpdate = true;
+function turned(profile: number[][]) {
+  return new T.LatheGeometry(
+    profile.map(([radius, y]) => new T.Vector2(radius, y)),
+    48,
+  );
+}
+function banded(planet: boolean) {
+  const geo = new T.SphereGeometry(planet ? 0.393 : 0.448, 56, 40);
+  const p = geo.attributes.position,
+    values = [];
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
+    const phase = planet
+      ? y * 40 + x * 12 + Math.sin(z * 14) * 0.72
+      : Math.atan2(z, x) * 4 + y * 9;
+    const stripe = planet
+      ? 0.76 + 0.18 * Math.sin(phase) + 0.12 * Math.cos(phase * 2.4)
+      : 0.56 + 0.44 * Math.pow(0.5 + 0.5 * Math.cos(phase), 2);
+    values.push(stripe, stripe, stripe);
+  }
+  geo.setAttribute("color", new T.Float32BufferAttribute(values, 3));
+  return geo;
+}
+const forms = [
+  banded(false),
+  turned([
+    [0, -0.34],
+    [0.31, -0.34],
+    [0.392, -0.31],
+    [0.435, -0.24],
+    [0.44, -0.13],
+    [0.402, -0.075],
+    [0.4, 0.014],
+    [0.454, 0.073],
+    [0.452, 0.16],
+    [0.401, 0.261],
+    [0.31, 0.314],
+    [0.21, 0.335],
+    [0, 0.34],
+  ]),
+  banded(true),
+  turned([
+    [0, -0.38],
+    [0.36, -0.38],
+    [0.445, -0.331],
+    [0.45, -0.253],
+    [0.4, -0.218],
+    [0.38, -0.16],
+    [0.29, -0.08],
+    [0.272, 0.026],
+    [0.335, 0.095],
+    [0.391, 0.148],
+    [0.39, 0.24],
+    [0.346, 0.301],
+    [0.29, 0.333],
+    [0, 0.333],
+  ]),
+];
+const torus = (radius, tube, angle = -Math.PI / 2) =>
+  new T.TorusGeometry(radius, tube, 10, 48).rotateX(angle);
+const trims = [
+  torus(0.435, 0.011),
+  torus(0.395, 0.043),
+  torus(0.505, 0.032, -1.12).rotateZ(0.36),
+  torus(0.405, 0.029),
+];
+const crowns = [
+  torus(0.159, 0.012),
+  torus(0.19, 0.022),
+  torus(0.561, 0.009, -1.12).rotateZ(0.36),
+  torus(0.294, 0.025),
+];
+const balls = batch(
+  forms[0],
+  new T.MeshPhongMaterial({ envMap: studio, combine: T.MixOperation }),
+);
+balls.castShadow = true;
+const trim = batch(
+  trims[0],
+  new T.MeshPhongMaterial({ shininess: 90, specular: 0xffffff }),
+);
+const crown = batch(
+  crowns[0],
+  new T.MeshPhongMaterial({ shininess: 80, specular: 0xffffff }),
+);
+const marks = [32, 3, 4].map((n) =>
+  batch(
+    new T.CircleGeometry(0.115, n, n === 4 ? Math.PI / 4 : Math.PI / 2).rotateX(
+      -Math.PI / 2,
+    ),
+    new T.MeshBasicMaterial(),
+  ),
+);
+const shadow = batch(
+  new T.CircleGeometry(0.465, 32).rotateX(-Math.PI / 2),
+  new T.MeshBasicMaterial({
+    color: 0x171127,
+    transparent: true,
+    opacity: 0.33,
+    depthWrite: false,
+  }),
+);
+const glow = new T.Mesh(
+  torus(0.475, 0.049),
+  new T.MeshBasicMaterial({ color: "#fff667" }),
+);
+s.add(glow);
+let board: number[] = [];
+function layoutPiece(j: number, x: number, y: number, z: number) {
+  const th = pref.theme,
+    v = board[j],
+    slot = slots[j];
+  if (slot === undefined) return;
+  function place(m, index, dy, scale = 1) {
+    m.setMatrixAt(
+      index,
+      new T.Matrix4().makeScale(scale, scale, scale).setPosition(x, y + dy, z),
+    );
+    m.instanceMatrix.needsUpdate = true;
+  }
+  place(balls, slot, 0);
+  place(trim, slot, [-0.106, -0.03, 0, -0.222][th]);
+  place(crown, slot, [0.412, 0.322, 0, 0.33][th]);
+  place(
+    marks[v],
+    markSlots[j],
+    [0.452, 0.345, 0.396, 0.337][th],
+    pref.assist ? 1.8 : 1,
+  );
+  shadow.setMatrixAt(slot, new T.Matrix4().makeTranslation(x, 0.012, z));
+  shadow.instanceMatrix.needsUpdate = true;
+}
+let slots: number[] = [],
+  markSlots: number[] = [];
 let lastQuality = -1;
 let lastTheme = -1,
   lastCount = 0,
@@ -114,31 +268,14 @@ function animate(path, token) {
       0.4 + Math.sin(Math.PI * f) * 0.88,
       a.z + (b.z - a.z) * f,
     );
-    balls.setMatrixAt(j, pos);
-    halos.setMatrixAt(
-      j,
-      pref.theme === 2 ? pos : new T.Matrix4().makeTranslation(0, -300, 0),
-    );
-    halos.instanceMatrix.needsUpdate = true;
-    balls.instanceMatrix.needsUpdate = true;
+    const { x, y, z } = new T.Vector3().setFromMatrixPosition(pos);
+    layoutPiece(j, x, y, z);
     draw();
     if (f < 1) requestAnimationFrame(tick);
     else sound(460 + k * 65);
   }
   requestAnimationFrame(tick);
 }
-const marks = [3, 4, 32]
-  .reverse()
-  .map((n, i) =>
-    batch(
-      new T.CircleGeometry(0.105, [32, 3, 4][i]).rotateX(-Math.PI / 2),
-      new T.MeshBasicMaterial(),
-    ),
-  );
-const halos = batch(
-  new T.TorusGeometry(0.52, 0.025, 6, 32).rotateX(-1.22),
-  new T.MeshBasicMaterial({ color: 0xffebac }),
-);
 let angle = 0,
   pitch = 0.96,
   zoom = 1,
@@ -179,8 +316,7 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
   if (lastQuality !== pref.quality) {
     lastQuality = pref.quality;
     r.shadowMap.enabled = lastQuality === 2;
-    balls.material.envMap = lastQuality === 2 ? studio : null;
-    balls.material.combine = T.MixOperation;
+
     balls.material.needsUpdate = true;
     slab.material.needsUpdate = holes.material.needsUpdate = true;
   }
@@ -189,7 +325,17 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
     slab.material.map = th === 0 ? tex : th === 3 ? marble : null;
     light.intensity = [2.5, 2, 2.1, 3][th];
     balls.material.specular.set(th === 3 ? "#ffffff" : "#aaa297");
-    balls.material.reflectivity = th === 3 ? 0.38 : 0.16;
+    balls.geometry = forms[th];
+    trim.geometry = trims[th];
+    crown.geometry = crowns[th];
+    balls.material.vertexColors = th === 0 || th === 2;
+    balls.material.reflectivity = [0.16, 0.042, 0.055, 0.32][th];
+    balls.material.needsUpdate = true;
+    trim.material.color.set(["#91dbdf", "#fff1cd", "#ffcf70", "#fff2ba"][th]);
+    crown.material.color.set(["#b9e8de", "#fff6ee", "#ffeab8", "#ffdb83"][th]);
+    marks.forEach((m) =>
+      m.material.color.set(th === 3 ? "#352338" : "#ffffff"),
+    );
     slab.material.color.set(["#ffffff", "#ffb6cc", "#253362", "#eeeae4"][th]);
     slab.material.needsUpdate = true;
     balls.material.shininess = [72, 25, 100, 140][th];
@@ -200,7 +346,7 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
         ["#008486", "#df4232", "#7244c9"],
         ["#00aac9", "#f22b83", "#843be2"],
         ["#28cce9", "#ff538e", "#ffbd29"],
-        ["#b47913", "#68869c", "#b34821"],
+        ["#d88908", "#6485a8", "#ac4125"],
       ][th],
     );
   }
@@ -213,58 +359,51 @@ export function paint(g, i = -1, hints = true, menu = false, cursor = -1) {
   lastCount = g.count;
   frame++;
   if (moving) animate(g.last, frame);
-  points = cells.map(({ x, z, camp }, j) => {
+  board = g.b;
+  slots = [];
+  markSlots = [];
+  balls.count = 0;
+  marks.forEach((m) => (m.count = 0));
+  glow.visible = i >= 0;
+  if (i >= 0) glow.position.set(cells[i].x, 0.046, cells[i].z);
+  points = cells.map(({ x, z }, j) => {
     let v = g.b[j],
-      y = v < 0 ? 0 : i === j && !pref.quiet ? 0.92 : 0.4;
+      y = v < 0 ? 0 : i === j && !pref.quiet ? 0.66 : 0.4;
     let pos = new T.Vector3(x, y, z);
-    halos.setMatrixAt(
-      j,
-      new T.Matrix4().makeTranslation(x, th === 2 && v >= 0 ? y : -300, z),
-    );
-    halos.instanceMatrix.needsUpdate = true;
-    marks.forEach((m, k) => {
-      let scale = pref.assist ? 2.2 : 1;
+    if (v >= 0) {
+      slots[j] = balls.count++;
+      markSlots[j] = marks[v].count++;
+      balls.setColorAt(slots[j], new T.Color(colors[v]));
+      layoutPiece(j, x, y, z);
+    }
+    for (let m of [holes, rings]) {
       m.setMatrixAt(
         j,
-        new T.Matrix4()
-          .makeScale(scale, scale, scale)
-          .setPosition(x, v === k ? y + (th === 1 ? 0.35 : 0.44) : -300, z),
-      );
-      m.instanceMatrix.needsUpdate = true;
-    });
-    for (let m of [holes, balls, rings]) {
-      m.setMatrixAt(
-        j,
-        new T.Matrix4()
-          .makeScale(1, m === balls && th === 1 ? 0.78 : 1, 1)
-          .setPosition(
-            x,
-            m === balls ? (v < 0 ? -300 : y) : m === rings ? 0.014 : -0.05,
-            z,
-          ),
+        new T.Matrix4().makeTranslation(x, m === rings ? 0.014 : -0.05, z),
       );
       m.setColorAt(
         j,
         new T.Color(
-          m === balls
-            ? colors[v] || 0
-            : m === holes
-              ? opts.has(j)
-                ? opts.get(j).length > 2
-                  ? "#82ffaf"
-                  : "#ffdc57"
-                : ["#593623", "#c26791", "#0a1136", "#777371"][th]
-              : cursor === j || i === j
-                ? "white"
-                : g.last.includes(j)
-                  ? "#ffdc57"
-                  : ["#efba80", "#fff0fc", "#668cf2", "#d2b788"][th],
+          m === holes
+            ? opts.has(j)
+              ? opts.get(j).length > 2
+                ? "#82ffaf"
+                : "#ffdc57"
+              : ["#593623", "#c26791", "#0a1136", "#777371"][th]
+            : cursor === j || i === j
+              ? "white"
+              : g.last.includes(j)
+                ? "#ffdc57"
+                : ["#efba80", "#fff0fc", "#668cf2", "#d2b788"][th],
         ),
       );
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
     }
     return pos;
   });
+  trim.count = crown.count = shadow.count = balls.count;
+  if (balls.instanceColor) balls.instanceColor.needsUpdate = true;
+  balls.boundingSphere = null;
   draw();
 }
 let drag,
@@ -326,7 +465,10 @@ function hit(e) {
     cam,
   );
   let hits = ray.intersectObjects([balls, holes], false);
-  if (hits.length && hits[0].point.y > -0.15) return hits[0].instanceId;
+  if (hits.length && hits[0].point.y > -0.15)
+    return hits[0].object === balls
+      ? slots.indexOf(hits[0].instanceId)
+      : hits[0].instanceId;
   let best = 22,
     id = -1;
   points.forEach((p, i) => {
