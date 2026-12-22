@@ -163,10 +163,8 @@ html:not([lang="zh-Hant"]) .art {
     right: calc(var(--right-rail) + var(--board-inset));
   }
   .has-hand .hand {
-    top: calc((100dvh + var(--head)) / 2);
-    right: calc(var(--deck-edge) + var(--board-inset));
-    transform: translateY(-50%);
-    bottom: auto;
+    right: var(--side);
+    bottom: var(--bottom);
     width: var(--deck-width);
     --face: clamp(78px, calc(10vw - 4px), 119px);
     gap: 8px;
@@ -176,7 +174,7 @@ html:not([lang="zh-Hant"]) .art {
     display: flex;
     flex-direction: column;
     --face: min(22dvh, 115px);
-    max-height: calc(100dvh - var(--head) - 12px);
+    max-height: calc(100dvh - var(--head) - var(--bottom));
     overflow: auto;
   }
   .aim > div:last-child {
@@ -190,8 +188,6 @@ html:not([lang="zh-Hant"]) .art {
   .hand.aim {
     --face: 60px;
     font-size: 13px;
-    top: calc((100dvh + var(--head) - var(--bottom)) / 2);
-    transform: translateY(-50%);
   }
   .hand.aim button {
     font-size: 13px;
@@ -475,13 +471,6 @@ details.hand {
 @media (aspect-ratio < 6/5) {
   body.has-hand:has(.hand:is(details:not([open]), .spent)) {
     --tray: calc(var(--bottom) + 50px);
-  }
-}
-@media (aspect-ratio >= 6/5) {
-  .has-hand .hand:is(details:not([open]), .spent) {
-    right: calc(
-      var(--deck-edge) + var(--board-inset) + (var(--deck-width) - 112px) / 2
-    );
   }
 }
 @media (aspect-ratio < 6/5) {
