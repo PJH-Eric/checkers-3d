@@ -491,7 +491,10 @@ article:has(.result-share-dialog-layer:not([hidden])) {
   }
 }
 @media (min-width: 1100px) and (min-aspect-ratio: 3/2) {
-  body:has(aside:not([hidden])) #stage {
+  body.has-hand:has(aside:not([hidden])) {
+    --left-rail: 244px;
+  }
+  body:not(.has-hand):has(aside:not([hidden])) #stage {
     left: 244px;
     right: 244px;
   }

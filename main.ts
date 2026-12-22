@@ -54,6 +54,55 @@ let g = start(),
   cursor = -1;
 const ui = document.querySelector("main");
 import { pref, defaults, t, read, save, sound } from "./prefs";
+const languageKey = "game-island-lang";
+const languages = ["zh-Hant", "zh-Hans", "en"];
+function languageIndex(code: string | null) {
+  const tag = code?.toLowerCase().replaceAll("_", "-") || "";
+  if (/^en(-|$)/.test(tag)) return 2;
+  if (/^zh-(hans|cn|sg)(-|$)/.test(tag)) return 1;
+  return /^zh(-|$)/.test(tag) ? 0 : -1;
+}
+function setLanguage(index: number, publish = true) {
+  pref.lang = index;
+  save("prefs", pref);
+  if (publish) {
+    try {
+      localStorage.setItem(languageKey, languages[index]);
+    } catch {}
+  }
+  const url = new URL(location.href);
+  if (url.searchParams.has("lang")) {
+    url.searchParams.set("lang", languages[index]);
+    history.replaceState(history.state, "", url);
+  }
+}
+function syncLanguage() {
+  let index = -1;
+  try {
+    index = languageIndex(localStorage.getItem(languageKey));
+  } catch {}
+  if (index >= 0 && index !== pref.lang) {
+    closeChoices();
+    setLanguage(index, false);
+    render();
+  }
+}
+const requestedLanguage = languageIndex(
+  new URLSearchParams(location.search).get("lang"),
+);
+if (requestedLanguage >= 0) setLanguage(requestedLanguage);
+else {
+  try {
+    const shared = languageIndex(localStorage.getItem(languageKey));
+    if (shared >= 0) pref.lang = shared;
+  } catch {}
+}
+window.addEventListener("storage", (e) => {
+  if (e.key === languageKey) syncLanguage();
+});
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) syncLanguage();
+});
 const roomy = matchMedia("(min-width:1100px) and (min-aspect-ratio: 3/2)");
 roomy.addEventListener("change", () => {
   panel = roomy.matches;
@@ -480,7 +529,7 @@ function render() {
                 .join("") +
               "</aside>" +
               (count ? "<strong>" + count + "</strong>" : "");
-  document.documentElement.lang = ["zh-Hant", "zh-Hans", "en"][pref.lang];
+  document.documentElement.lang = languages[pref.lang];
   document.title = t("3D 跳棋");
   document.body.dataset.theme = String(pref.theme);
   let focus = document.activeElement as HTMLInputElement,
@@ -643,10 +692,10 @@ function action(id) {
     save("records", []);
   }
   if (/^lang\d/.test(id)) {
-    pref.lang = +id.at(-1);
+    setLanguage(+id.at(-1));
     popup = "";
   }
-  if (id === "defaults") Object.assign(pref, defaults);
+  if (id === "defaults") Object.assign(pref, defaults, { lang: pref.lang });
   if (Object.hasOwn(labels, id) && typeof pref[id] === "boolean")
     pref[id] = !pref[id];
   save("prefs", pref);

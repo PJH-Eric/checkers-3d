@@ -143,15 +143,31 @@ html:not([lang="zh-Hant"]) .art {
   }
 }
 @media (aspect-ratio >= 6/5) {
-  .has-hand #stage {
-    right: calc(var(--side) + clamp(158px, 17vw, 222px) + 8px);
-    left: clamp(12px, calc(50vw - 50dvh - 80px), 204px);
+  body.has-hand {
+    --deck-width: clamp(158px, 17vw, 222px);
+    --deck-gap: clamp(10px, 1.25vw, 24px);
+    --deck-edge: max(var(--side), 2vw);
+    --left-rail: var(--side);
+    --right-rail: calc(var(--deck-edge) + var(--deck-width) + var(--deck-gap));
+    --board-inset: max(
+      0px,
+      (
+          100vw - var(--left-rail) - var(--right-rail) -
+            (100dvh - var(--head)) * 1.38
+        ) /
+        2
+    );
   }
-  .hand {
-    top: calc((100dvh + var(--head) - var(--bottom)) / 2);
+  body.has-hand #stage {
+    left: calc(var(--left-rail) + var(--board-inset));
+    right: calc(var(--right-rail) + var(--board-inset));
+  }
+  .has-hand .hand {
+    top: calc((100dvh + var(--head)) / 2);
+    right: calc(var(--deck-edge) + var(--board-inset));
     transform: translateY(-50%);
     bottom: auto;
-    width: clamp(158px, 17vw, 222px);
+    width: var(--deck-width);
     --face: clamp(78px, calc(10vw - 4px), 119px);
     gap: 8px;
     padding: 8px;
@@ -187,9 +203,6 @@ html:not([lang="zh-Hant"]) .art {
   }
   .hand {
     --face: 76px;
-  }
-  .has-hand #stage {
-    left: 12px;
   }
 }
 @media (max-width: 380px) {
@@ -465,8 +478,10 @@ details.hand {
   }
 }
 @media (aspect-ratio >= 6/5) {
-  .has-hand:has(.hand:is(details:not([open]), .spent)) #stage {
-    right: calc(var(--side) + 118px);
+  .has-hand .hand:is(details:not([open]), .spent) {
+    right: calc(
+      var(--deck-edge) + var(--board-inset) + (var(--deck-width) - 112px) / 2
+    );
   }
 }
 @media (aspect-ratio < 6/5) {
@@ -483,7 +498,7 @@ details.hand:not([open]) .choices {
   display: none;
 }
 @media (aspect-ratio < 6/5) {
-  .hand:is(details:not([open]), .spent) {
+  .hand:is(details, .spent) {
     left: auto;
     right: var(--side);
     transform: none;
