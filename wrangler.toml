@@ -1,0 +1,10 @@
+name = "checkers-3d-backup"
+main = "cloudflare.ts"
+compatibility_date = "2026-12-21"
+workers_dev = true
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "GameLobby"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameLobby"]
