@@ -67,7 +67,9 @@ if (!Array.isArray(records)) records = [];
 records = records.filter(
   (x) => x && [x.steps, x.rank, x.long].every(Number.isFinite),
 );
+const analytics = (window as any).GameAnalytics;
 function record(k, key) {
+  if (k >= 0) analytics?.end({ result: g.rank[0] === k ? "win" : "lose" });
   if (k < 0 || records.some((r) => r.key === key)) return;
   records.unshift({
     ...g.stats[k],
@@ -90,7 +92,121 @@ function medals() {
   );
 }
 const themes = ["胡桃木", "糖果", "星空", "大理石"];
-const theme = () => btn("theme", themes[pref.theme]);
+const theme = () => selector("theme", t(themes[pref.theme]));
+function selector(id: string, label: string) {
+  return (
+    '<button class="selectTrigger" id="' +
+    id +
+    '" aria-haspopup="listbox" aria-expanded="false">' +
+    label +
+    "</button>"
+  );
+}
+function choices(id: string): [string, string][] {
+  if (id === "lang")
+    return ["繁體中文", "简体中文", "English"].map((label, i) => [
+      "lang" + i,
+      label,
+    ]);
+  if (id === "theme")
+    return themes.map((label, i) => ["choice:theme:" + i, t(label)]);
+  if (id === "num")
+    return [2, 3].map((value) => ["choice:num:" + value, value + " P"]);
+  if (id === "limit")
+    return [0, 15, 30, 60].map((value) => [
+      "choice:limit:" + value,
+      value ? value + "s" : "∞",
+    ]);
+  if (id.startsWith("botSelect:"))
+    return [
+      ["bot:" + id.split(":")[1] + ":-1", "×"],
+      ...names.map(
+        (label, i) =>
+          ["bot:" + id.split(":")[1] + ":" + i, t(label)] as [string, string],
+      ),
+    ];
+  if (id.startsWith("level"))
+    return names.map((label, i) => ["choice:" + id + ":" + i, t(label)]);
+  return Array.from({ length: id === "quality" ? 3 : 6 }, (_, i) => [
+    "choice:" + id + ":" + i,
+    String(i + (id === "quality" ? 1 : 0)),
+  ]);
+}
+let choiceMenu: HTMLElement;
+function closeChoices() {
+  if (!choiceMenu) return;
+  const trigger = document.getElementById(choiceMenu.dataset.trigger);
+  trigger?.setAttribute("aria-expanded", "false");
+  choiceMenu.remove();
+  choiceMenu = null;
+  trigger?.focus({ preventScroll: true });
+}
+function openChoices(id: string) {
+  if (choiceMenu?.dataset.trigger === id) {
+    closeChoices();
+    return;
+  }
+  closeChoices();
+  const trigger = document.getElementById(id);
+  if (!trigger) return;
+  const menu = document.createElement("div");
+  menu.className = "choiceMenu";
+  menu.dataset.trigger = id;
+  menu.setAttribute("role", "listbox");
+  const current =
+    id === "num"
+      ? n
+      : id === "limit"
+        ? limit
+        : id.startsWith("level")
+          ? levels[+id.at(-1)]
+          : id.startsWith("botSelect:")
+            ? (room.seats[+id.split(":")[1]]?.level ?? -1)
+            : pref[id];
+  for (const [key, label] of choices(id)) {
+    const option = document.createElement("button");
+    option.id = key;
+    option.type = "button";
+    option.role = "option";
+    option.textContent = label;
+    const value = key.startsWith("lang") ? +key.at(-1) : +key.split(":").at(-1);
+    option.setAttribute("aria-selected", String(current === value));
+    option.onclick = () => {
+      closeChoices();
+      action(key);
+    };
+    menu.append(option);
+  }
+  document.body.append(menu);
+  choiceMenu = menu;
+  trigger.setAttribute("aria-expanded", "true");
+  const r = trigger.getBoundingClientRect();
+  const width = Math.min(innerWidth - 16, Math.max(150, r.width));
+  menu.style.width = width + "px";
+  menu.style.left =
+    Math.max(8, Math.min(r.left, innerWidth - width - 8)) + "px";
+  const below = innerHeight - r.bottom - 8,
+    above = r.top - 8;
+  menu.style.maxHeight = Math.max(48, Math.max(below, above) - 4) + "px";
+  menu.style.top =
+    (below >= menu.offsetHeight || below >= above
+      ? r.bottom + 4
+      : Math.max(8, r.top - menu.offsetHeight - 4)) + "px";
+  (
+    menu.querySelector<HTMLElement>('[aria-selected="true"]') ||
+    menu.querySelector<HTMLElement>("button")
+  )?.focus({ preventScroll: true });
+}
+document.addEventListener("pointerdown", (e) => {
+  if (
+    choiceMenu &&
+    e.target instanceof Element &&
+    !choiceMenu.contains(e.target) &&
+    e.target.id !== choiceMenu.dataset.trigger
+  )
+    closeChoices();
+});
+window.addEventListener("resize", closeChoices);
 const labels = {
   quality: "畫質",
   hints: "落子提示",
@@ -110,7 +226,7 @@ function modal() {
   if (!popup) return "";
   let content =
     popup === "settings"
-      ? btn(
+      ? selector(
           "theme",
           "<span>" +
             t("主題") +
@@ -128,7 +244,7 @@ function modal() {
                 '">' +
                 t(v) +
                 '<i aria-hidden="true"></i></button>'
-              : btn(
+              : selector(
                   k,
                   "<span>" +
                     t(v) +
@@ -177,7 +293,7 @@ function modal() {
             t("每局只能用一張卡，出卡後立即換手，不能悔回出卡前。") +
             "</p><p>" +
             t(
-              "兔子移動自己的棋子，烏龜移動未完賽對手的棋子。只能移到中央、無主營或該棋子自己的起始營空格。",
+              "兔子移動自己的棋子，烏龜移動未完賽對手的棋子。只能移到該棋子的起始營、目標營或中立區域空格。",
             ) +
             "</p><p>" +
             t("起點有圓、三角或方形標記，目標是對面的同色旗幟。") +
@@ -277,11 +393,14 @@ function render() {
             t("單機設定") +
             "</h2>" +
             theme() +
-            btn("num", n + " P") +
+            selector("num", n + " P") +
             levels
               .slice(1, n)
               .map((l, k) =>
-                btn("level" + (k + 1), "CPU " + (k + 1) + " · " + t(names[l])),
+                selector(
+                  "level" + (k + 1),
+                  "CPU " + (k + 1) + " · " + t(names[l]),
+                ),
               )
               .join("") +
             btn("start", "開始", "primary") +
@@ -379,7 +498,7 @@ function render() {
     (online && room ? roomChat() : "") +
     "<nav>" +
     (online && mode === "play" ? "<small id=lag>" + lag + " ms</small>" : "") +
-    btn("lang", ["繁", "简", "EN"][pref.lang]) +
+    selector("lang", ["繁", "简", "EN"][pref.lang]) +
     icon("settings") +
     "</nav>" +
     modal();
@@ -461,6 +580,31 @@ function turn() {
 }
 function action(id) {
   if (casting && id !== "exit") return;
+  if (
+    id === "lang" ||
+    id === "theme" ||
+    id === "num" ||
+    id === "limit" ||
+    id === "quality" ||
+    id === "mvol" ||
+    id === "vol" ||
+    id.startsWith("level") ||
+    id.startsWith("botSelect:")
+  ) {
+    openChoices(id);
+    return;
+  }
+  if (id.startsWith("choice:")) {
+    const [, key, raw] = id.split(":");
+    const value = Number(raw);
+    if (key === "num") n = value;
+    else if (key === "limit") limit = value;
+    else if (key.startsWith("level")) levels[+key.at(-1)] = value;
+    else pref[key] = value;
+    save("prefs", pref);
+    render();
+    return;
+  }
   if (["exit", "solo", "start", "leave", "again"].includes(id)) {
     clearEffect();
     casting = false;
@@ -503,11 +647,8 @@ function action(id) {
     popup = "";
   }
   if (id === "defaults") Object.assign(pref, defaults);
-  if (id === "theme" || Object.hasOwn(labels, id))
-    pref[id] =
-      typeof pref[id] === "boolean"
-        ? !pref[id]
-        : (pref[id] + 1) % (id === "quality" ? 3 : id === "theme" ? 4 : 6);
+  if (Object.hasOwn(labels, id) && typeof pref[id] === "boolean")
+    pref[id] = !pref[id];
   save("prefs", pref);
   if (id === "reset") return reset(online ? g.seats[room?.me] || 0 : 0);
   if (!online && id === "undo" && stack.length && !count && g.turn >= 0) {
@@ -516,13 +657,9 @@ function action(id) {
     g = stack.pop();
     return turn();
   }
-  if (id === "num") n = 5 - n;
-  if (id.startsWith("level")) {
-    let k = +id.slice(-1);
-    levels[k] = (levels[k] + 1) % names.length;
-  }
   if (["exit", "solo", "start"].includes(id)) {
     worker?.terminate();
+    analytics?.reset();
     mode = id === "exit" ? "home" : id === "solo" ? "setup" : "play";
     g = start(mode === "home" ? 2 : n);
     stack = [];
@@ -530,6 +667,11 @@ function action(id) {
     count = 0;
     reset();
     if (mode === "play") {
+      analytics?.start({
+        mode: "ai",
+        players: n,
+        difficulty: String(levels[1]),
+      });
       count = 3;
       let old = g;
       let timer = setInterval(() => {
@@ -599,6 +741,21 @@ document.ondblclick = (e) => {
   if ((e.target as HTMLElement).tagName === "CANVAS") action("reset");
 };
 document.onkeydown = (e) => {
+  if (choiceMenu) {
+    if (e.key === "Escape" || e.key === "Tab") {
+      closeChoices();
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const options = Array.from(choiceMenu.querySelectorAll("button"));
+      const i = options.indexOf(document.activeElement as HTMLButtonElement);
+      options[
+        (i + (e.key === "ArrowDown" ? 1 : options.length - 1)) % options.length
+      ]?.focus();
+    }
+    return;
+  }
   if ((e.target as HTMLElement)?.tagName === "INPUT") {
     if (e.key === "Enter" && (e.target as HTMLElement).id === "msg") net("say");
     return;
@@ -722,7 +879,11 @@ function esc(s) {
     .replaceAll('"', "&quot;");
 }
 function send(m) {
-  if (ws?.readyState === 1) ws.send(JSON.stringify(m));
+  if (ws?.readyState === 1) {
+    if (["create", "join", "quick", "leave"].includes(m.a))
+      analytics?.roomRequest({ ...m, type: m.a === "quick" ? "join" : m.a });
+    ws.send(JSON.stringify(m));
+  }
 }
 const chat = (window as any).LobbyChat.create({
   game: "star",
@@ -775,6 +936,7 @@ function connect() {
         failures = 0;
       }
       notice = "重新連線中";
+      rooms = [];
       room = null;
       mode = "lobby";
       count = 0;
@@ -805,6 +967,7 @@ function connect() {
       return;
     }
     if (m.error) {
+      analytics?.roomResponse("error", false);
       if (m.error === "illegal") resetHand();
       notice = { closed: "房間已關閉", expired: "已失效", illegal: "無效操作" }[
         m.error
@@ -830,6 +993,12 @@ function connect() {
     if (m.room) {
       let old = room;
       room = m.room;
+      analytics?.roomResponse("room", room.id);
+      if (room.g?.count === 0 && room.me >= 0)
+        analytics?.start(
+          { mode: "online", players: room.g.seats.length },
+          room.id + room.at,
+        );
       notice = "";
       offset = room.now - Date.now();
       if (!old) {
@@ -1006,10 +1175,22 @@ function networkView() {
       '" value="' +
       esc(title) +
       '">' +
-      btn("num", n + " P") +
-      btn("limit", limit ? limit + "s" : "∞") +
+      selector("num", n + " P") +
+      selector("limit", limit ? limit + "s" : "∞") +
       theme() +
       btn("create", "開房") +
+      "<h3 class=roomListTitle>" +
+      t("房間列表") +
+      "</h3>" +
+      (rooms.length
+        ? ""
+        : "<p class=roomEmpty>" +
+          t(
+            ws?.readyState === WebSocket.OPEN
+              ? "目前沒有房間，開房邀請好友吧"
+              : "連線中",
+          ) +
+          "</p>") +
       rooms
         .map(
           (r) =>
@@ -1052,8 +1233,10 @@ function networkView() {
           "</span></p>" +
           (room.me === room.host && (!s || s.level != null)
             ? "<div class=bots>" +
-              names.map((v, k) => btn("bot:" + i + ":" + k, v)).join("") +
-              btn("bot:" + i + ":-1", "×") +
+              selector(
+                "botSelect:" + i,
+                s?.level != null ? t(names[s.level]) : "CPU",
+              ) +
               "</div>"
             : ""),
       )

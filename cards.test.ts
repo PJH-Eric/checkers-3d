@@ -37,7 +37,13 @@ for (const n of [2, 3]) {
         const j = cells.findIndex((x, k) => x.camp === c && k !== i),
           k = g.b[j];
         g.b[j] = -1;
-        assert.equal(cardTargets(g, card, i).has(j), k < 0 || k === owner);
+        const campOwner = g.seats.findIndex(
+          (seat, player) => seat === c || goal(g, player) === c,
+        );
+        assert.equal(
+          cardTargets(g, card, i).has(j),
+          campOwner < 0 || campOwner === owner,
+        );
         g.b[j] = k;
       }
       assert(useCard(g, card, i, middle));

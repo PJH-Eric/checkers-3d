@@ -46,6 +46,8 @@ const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 神話|神话|Mythic
 兔子卡|兔子卡|Rabbit
 烏龜卡|乌龟卡|Turtle
+房間列表|房间列表|Rooms
+目前沒有房間，開房邀請好友吧|目前没有房间，开房邀请好友吧|No rooms yet. Create one!
 道具卡|道具卡|Cards
 每局二選一|每局二选一|One card per game
 已使用|已使用|Used
@@ -56,7 +58,7 @@ const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 確認出卡|确认出卡|Play card
 取消|取消|Cancel
 每局只能用一張卡，出卡後立即換手，不能悔回出卡前。|每局只能用一张卡，出卡后立即换手，不能悔回出卡前。|Play one card per game. It ends your turn and cannot be undone.
-兔子移動自己的棋子，烏龜移動未完賽對手的棋子。只能移到中央、無主營或該棋子自己的起始營空格。|兔子移动自己的棋子，乌龟移动未完赛对手的棋子。只能移到中央、无主营或该棋子自己的起始营空格。|Rabbit moves your piece. Turtle moves an unfinished rival piece. Pick an empty space in the center, an unclaimed camp or the starting camp of the moved piece.
+兔子移動自己的棋子，烏龜移動未完賽對手的棋子。只能移到該棋子的起始營、目標營或中立區域空格。|兔子移动自己的棋子，乌龟移动未完赛对手的棋子。只能移到该棋子的起始营、目标营或中立区域空格。|Rabbit moves your piece. Turtle moves an unfinished rival piece. Pick an empty space in the starting camp, goal camp or neutral area of the moved piece.
 你|你|You
 一個人玩|一个人玩|Solo game
 跟別人玩|跟别人玩|Play online

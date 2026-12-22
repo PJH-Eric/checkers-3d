@@ -482,3 +482,13 @@ details.hand {
 details.hand:not([open]) .choices {
   display: none;
 }
+@media (aspect-ratio < 6/5) {
+  .hand:is(details:not([open]), .spent) {
+    left: auto;
+    right: var(--side);
+    transform: none;
+  }
+}
+details.hand summary {
+  border-radius: 12px;
+}

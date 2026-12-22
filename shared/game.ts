@@ -106,8 +106,10 @@ export function cardTargets(g: Game, card: Card, i: number) {
   const out = new Map<number, number[]>();
   if (!cardSources(g, card).includes(i)) return out;
   cells.forEach(({ camp }, j) => {
-    const base = g.seats.indexOf(camp);
-    if (g.b[j] === -1 && (base < 0 || base === g.b[i])) out.set(j, [i, j]);
+    const owner = g.seats.findIndex(
+      (seat, player) => seat === camp || goal(g, player) === camp,
+    );
+    if (g.b[j] === -1 && (owner < 0 || owner === g.b[i])) out.set(j, [i, j]);
   });
   return out;
 }

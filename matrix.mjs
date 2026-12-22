@@ -47,11 +47,13 @@ try {
       }
       await p.tap("#settings");
       await p.tap("#theme");
+      await p.tap('[id="choice:theme:' + ((i + 1) % 4) + '"]');
       await p.tap("#close");
     }
   }
   await p.tap("#solo");
   await p.tap("#num");
+  await p.tap('[id="choice:num:3"]');
   await p.tap("#start");
   await p.waitForSelector("strong", { state: "hidden" });
   for (let l = 0; l < 3; l++) {
@@ -83,8 +85,12 @@ try {
         });
       }
       await p.tap("#settings");
-      if (i === 2 && l === 2) await p.tap("#quality");
+      if (i === 2 && l === 2) {
+        await p.tap("#quality");
+        await p.tap('[id="choice:quality:2"]');
+      }
       await p.tap("#theme");
+      await p.tap('[id="choice:theme:' + ((i + 1) % 4) + '"]');
       await p.tap("#close");
     }
   }

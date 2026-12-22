@@ -774,3 +774,81 @@ main > header b {
     padding: 8px 12px;
   }
 }
+.selectTrigger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.selectTrigger::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) translateY(-2px);
+  flex: none;
+  margin-left: 4px;
+}
+.choiceMenu {
+  position: fixed;
+  z-index: 10001;
+  display: grid;
+  gap: 5px;
+  padding: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 8px 30px #2410075c;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.choiceMenu button {
+  min-height: 44px;
+  padding: 7px 12px;
+  text-align: start;
+  box-shadow: none;
+  white-space: normal;
+}
+.choiceMenu button[aria-selected="true"] {
+  background: var(--accent);
+  color: white;
+}
+.roomListTitle,
+.roomEmpty {
+  grid-column: 1/-1;
+  margin: 4px 0;
+  text-align: start;
+}
+.roomListTitle {
+  font-size: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.roomEmpty {
+  font-size: 14px;
+  color: var(--muted);
+  text-align: center;
+  padding: 12px;
+}
+
+@media (max-width: 680px) and (max-height: 560px) {
+  .home .selectTrigger {
+    gap: 3px;
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  .home .selectTrigger::after {
+    width: 6px;
+    height: 6px;
+    margin-left: 0;
+  }
+  #lang.selectTrigger {
+    gap: 0;
+    padding-inline: 8px;
+  }
+  #lang.selectTrigger::after {
+    display: none;
+  }
+}

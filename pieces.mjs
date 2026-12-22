@@ -89,6 +89,7 @@ try {
         await p.keyboard.press("Escape");
         await p.tap("#settings");
         await p.tap("#theme");
+        await p.tap('[id="choice:theme:' + ((theme + 1) % 4) + '"]');
         await p.tap("#close");
       }
       await touch("touchStart", at(i), at(ids[5]));
@@ -117,6 +118,7 @@ try {
     await p.screenshot({ path: "screens/piece-" + th + ".png" });
     await p.tap("#settings");
     await p.tap("#theme");
+    await p.tap('[id="choice:theme:' + ((th + 1) % 4) + '"]');
     await p.tap("#close");
   }
   assert.deepEqual(errors, []);

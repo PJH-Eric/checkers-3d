@@ -122,7 +122,10 @@ try {
       await page.tap("#close");
     }
     await page.tap("#solo");
-    if (lang === 0) await page.tap("#num");
+    if (lang === 0) {
+      await page.tap("#num");
+      await page.tap('[id="choice:num:3"]');
+    }
     await inspect("setup", lang);
     await page.tap("#start");
     await page.waitForSelector("strong", { state: "hidden" });
