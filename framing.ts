@@ -13,18 +13,18 @@ export function boardFrame(
     cos = Math.cos(pitch);
   const focal = height / (2 * Math.tan((16 * Math.PI) / 180));
   const margin = playing ? 1.5 : 4;
-  const radius = playing ? 9.42 : 10;
-  const bevel = playing ? 0 : 0.71;
+  const radius = 12.65;
+  const bevel = 1.8;
   const top = (d: number) =>
     Math.max(
       (radius * sin) / (d + radius * cos),
-      (9 * sin + 1.6 * cos) / (d + 9 * cos - 1.6 * sin),
+      (radius * sin + 1.55 * cos) / (d + radius * cos - 1.55 * sin),
     );
   const bottom = (d: number) =>
     (radius * sin + bevel * cos) / (d - radius * cos + bevel * sin);
   const limit = (height - 2 * margin) / focal;
   let low = 11,
-    high = 40;
+    high = 56;
   for (let i = 0; i < 14; i++) {
     const mid = (low + high) / 2;
     if (top(mid) + bottom(mid) > limit) low = mid;
@@ -34,7 +34,7 @@ export function boardFrame(
     radius * cos,
     (radius * focal) / (width / 2 - margin),
   );
-  const fit = Math.max(horizontal, high);
+  const fit = Math.max(horizontal + 1.5 * sin, high);
   return {
     distance: fit / zoom,
     offsetY: (focal * (bottom(fit) - top(fit))) / 2,

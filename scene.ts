@@ -1,3 +1,4 @@
+import { createPlayers } from "./players";
 import { hopPose, moveTiming } from "./hops";
 import { boardFrame, fitPitch } from "./framing";
 import * as T from "three";
@@ -75,6 +76,7 @@ let holes = batch(
   );
 import { createCamps, palettes } from "./camps";
 const zones = createCamps(s);
+const updatePlayers = createPlayers(s);
 const resting: string[] = [];
 import { pref } from "./prefs";
 light.castShadow = true;
@@ -312,6 +314,7 @@ export function paint(
   let th = pref.theme;
   const colors = palettes[th];
   zones.update(g, th);
+  updatePlayers(g, th);
   if (lastQuality !== pref.quality) {
     lastQuality = pref.quality;
     r.shadowMap.enabled = lastQuality === 2;
