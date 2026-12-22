@@ -1,7 +1,7 @@
 export function fitPitch(width: number, height: number) {
   return Math.asin(Math.min(0.945, Math.max(0.72, height / width - 0.065)));
 }
-// Keep every badge and raised pawn inside the frame, cropping only the decorative rim.
+// Frame the playable board in a match. Only the lobby needs room for seated players.
 export function boardFrame(
   width: number,
   height: number,
@@ -13,12 +13,14 @@ export function boardFrame(
     cos = Math.cos(pitch);
   const focal = height / (2 * Math.tan((16 * Math.PI) / 180));
   const margin = playing ? 1.5 : 4;
-  const radius = 12.65;
-  const bevel = 1.8;
+  const radius = playing ? 9.42 : 12.65;
+  const bevel = playing ? 0 : 1.8;
+  const raised = playing ? 9 : radius;
+  const heightAbove = playing ? 1.6 : 1.55;
   const top = (d: number) =>
     Math.max(
       (radius * sin) / (d + radius * cos),
-      (radius * sin + 1.55 * cos) / (d + radius * cos - 1.55 * sin),
+      (raised * sin + heightAbove * cos) / (d + raised * cos - heightAbove * sin),
     );
   const bottom = (d: number) =>
     (radius * sin + bevel * cos) / (d - radius * cos + bevel * sin);
@@ -34,7 +36,7 @@ export function boardFrame(
     radius * cos,
     (radius * focal) / (width / 2 - margin),
   );
-  const fit = Math.max(horizontal + 1.5 * sin, high);
+  const fit = Math.max(horizontal + (playing ? 0 : 1.5 * sin), high);
   return {
     distance: fit / zoom,
     offsetY: (focal * (bottom(fit) - top(fit))) / 2,
