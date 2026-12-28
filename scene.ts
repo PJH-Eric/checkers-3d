@@ -45,21 +45,41 @@ let marble = new T.CanvasTexture(stone);
 marble.colorSpace = T.SRGBColorSpace;
 let tex = new T.CanvasTexture(wood);
 tex.colorSpace = T.SRGBColorSpace;
+// Round each tip around its outermost well.
+const outline = new T.Shape();
+const step = Math.PI / 3;
+for (let i = 0; i < 6; i++) {
+  const a = Math.PI / 2 + i * step;
+  const inner = 5 + 0.72 / Math.cos(step / 2);
+  const x = inner * Math.cos(a - step / 2);
+  const y = inner * Math.sin(a - step / 2);
+  if (i === 0) outline.moveTo(x, y);
+  else outline.lineTo(x, y);
+  outline.absarc(
+    5 * Math.sqrt(3) * Math.cos(a),
+    5 * Math.sqrt(3) * Math.sin(a),
+    0.72,
+    a - step,
+    a + step,
+    false,
+  );
+}
+outline.closePath();
+const surface = new T.ExtrudeGeometry(outline, {
+  depth: 0.32,
+  bevelThickness: 0.055,
+  bevelSize: 0.055,
+  bevelSegments: 3,
+});
+const uv = surface.attributes.uv;
+for (let i = 0; i < uv.count; i++)
+  uv.setXY(i, uv.getX(i) / 20 + 0.5, uv.getY(i) / 20 + 0.5);
 const slab = new T.Mesh(
-  new T.CylinderGeometry(10, 9.9, 0.65, 128),
+  surface.rotateX(-Math.PI / 2),
   new T.MeshStandardMaterial({ map: tex }),
 );
-slab.position.y = -0.38;
+slab.position.y = -0.43;
 s.add(slab);
-for (let radius of [9.48, 9.61, 9.92]) {
-  let m = new T.Mesh(
-    new T.TorusGeometry(radius, 0.036, 6, 150),
-    new T.MeshStandardMaterial({ color: 0xffdf91 }),
-  );
-  m.rotation.x = Math.PI / 2;
-  m.position.y = -0.05;
-  s.add(m);
-}
 function batch(geo, mat) {
   let m = new T.InstancedMesh(geo, mat, 181);
   m.frustumCulled = false;
@@ -283,7 +303,7 @@ function draw() {
   if (!w || !h) return;
   const playing = document.body.dataset.screen === "play";
   if (autoPitch) pitch = playing ? fitPitch(w, h) : 0.96;
-  const { distance, offsetY } = boardFrame(w, h, pitch, zoom, playing);
+  const { distance, offsetY } = boardFrame(w, h, pitch, zoom, playing, angle);
   cam.setViewOffset(w, h, 0, offsetY, w, h);
   cam.position
     .set(
