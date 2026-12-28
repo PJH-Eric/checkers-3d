@@ -51,10 +51,8 @@ const step = Math.PI / 3;
 for (let i = 0; i < 6; i++) {
   const a = Math.PI / 2 + i * step;
   const inner = 5 + 0.72 / Math.cos(step / 2);
-  const x = inner * Math.cos(a - step / 2);
-  const y = inner * Math.sin(a - step / 2);
-  if (i === 0) outline.moveTo(x, y);
-  else outline.lineTo(x, y);
+  const x = inner * Math.cos(a + step / 2);
+  const y = inner * Math.sin(a + step / 2);
   outline.absarc(
     5 * Math.sqrt(3) * Math.cos(a),
     5 * Math.sqrt(3) * Math.sin(a),
@@ -63,6 +61,7 @@ for (let i = 0; i < 6; i++) {
     a + step,
     false,
   );
+  outline.lineTo(x, y);
 }
 outline.closePath();
 const surface = new T.ExtrudeGeometry(outline, {
