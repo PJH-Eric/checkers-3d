@@ -1,5 +1,5 @@
 import * as T from "three";
-import { cells, goal, type Game } from "./shared/game";
+import { cells, goal, near, type Game } from "./shared/game";
 export const palettes = [
   ["#008486", "#df4232", "#7244c9"],
   ["#00aac9", "#f22b83", "#843be2"],
@@ -111,6 +111,24 @@ export function createCamps(scene: T.Scene) {
       if (finish >= 0) badge(1.86, finish, true);
       ink.restore();
     }
+    // Follow the gaps between staggered rows without crossing the wells.
+    ink.save();
+    ink.lineCap = "round";
+    ink.beginPath();
+    cells.forEach(({ camp, x, z }, i) => {
+      if (camp !== -1) return;
+      near[i].forEach((neighbor, direction) => {
+        if (cells[neighbor]?.camp === -1) return;
+        const angle = (direction * Math.PI) / 3;
+        const dx = Math.cos(angle) / 2;
+        const dz = Math.sin(angle) / 2;
+        ink.moveTo(x + dx - dz / Math.sqrt(3), z + dz + dx / Math.sqrt(3));
+        ink.lineTo(x + dx + dz / Math.sqrt(3), z + dz - dx / Math.sqrt(3));
+      });
+    });
+    line(0.116, "#352439");
+    line(0.062, "#fff2b9");
+    ink.restore();
     decal.needsUpdate = true;
   }
   return { update, wells, rim };
