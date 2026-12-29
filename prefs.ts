@@ -75,6 +75,7 @@ const dict = `3D 跳棋|3D 跳棋|3D Chinese Checkers
 輪到|轮到|Turn
 悔棋|悔棋|Undo
 遊戲大廳|游戏大厅|Arcade
+贊助|赞助|Sponsor
 設定|设置|Settings
 語言|语言|Language
 關閉|关闭|Close

@@ -433,9 +433,11 @@ function render() {
           btn("online", "跟別人玩") +
           btn("help", "怎麼玩") +
           btn("records", "戰績") +
-          '<a href="https://pjh-eric.github.io/game-lobby/">‹ ' +
+          '<div class="links"><a href="https://pjh-eric.github.io/game-lobby/">‹ ' +
           t("遊戲大廳") +
-          "</a>" +
+          '</a><a href="https://portaly.cc/pjh-eric/support" target="_blank" rel="noopener noreferrer">♥ ' +
+          t("贊助") +
+          "</a></div>" +
           "</article>"
         : setup
           ? "<article><h2>" +

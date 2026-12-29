@@ -399,7 +399,7 @@ article:has(.result-share-dialog-layer:not([hidden])) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
-  .home main > article :is(small, h1, h2, a, #level1:last-of-type) {
+  .home main > article :is(small, h1, h2, .links, #level1:last-of-type) {
     grid-column: 1/-1;
   }
   .home main > article h1,
@@ -429,7 +429,7 @@ article:has(.result-share-dialog-layer:not([hidden])) {
     gap: 7px;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .home main > article :is(small, h1, h2, a),
+  .home main > article :is(small, h1, h2, .links),
   .home main > article:has(#level1):not(:has(#level2)) #level1 {
     grid-column: 1/-1;
   }
@@ -722,6 +722,11 @@ main > nav,
   font-size: 14px;
   color: var(--muted);
   text-decoration: none;
+}
+.home main > article .links {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
 }
 .home main > article a:hover {
   text-decoration: underline;
