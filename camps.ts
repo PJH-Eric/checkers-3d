@@ -79,7 +79,8 @@ export function createCamps(scene: T.Scene) {
       // Badges beside the tip remain visible even with a full camp.
       function badge(x, seat, flag) {
         ink.save();
-        ink.translate(x, 8.48);
+        ink.translate(x, 7.75);
+        ink.scale(0.8, 0.8);
         ink.beginPath();
         ink.arc(0, 0, 0.634, 0, Math.PI * 2);
         ink.fillStyle = colors[seat];
@@ -107,8 +108,8 @@ export function createCamps(scene: T.Scene) {
         ink.fill();
         ink.restore();
       }
-      if (start >= 0) badge(-1.86, start, false);
-      if (finish >= 0) badge(1.86, finish, true);
+      if (start >= 0) badge(-2.04, start, false);
+      if (finish >= 0) badge(2.04, finish, true);
       ink.restore();
     }
     // Follow the gaps between staggered rows without crossing the wells.

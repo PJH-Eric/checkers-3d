@@ -1,4 +1,4 @@
-import { boardFrame, fitPitch } from "./framing.ts";
+import { boardFrame } from "./framing.ts";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { cells, start, paths } from "./shared/game.ts";
@@ -33,24 +33,20 @@ try {
     await p.setViewportSize({ width, height });
     await p.waitForTimeout(150);
     const rect = await canvas.boundingBox();
-    function at(i, h = 0.4) {
-      const { x, z } = cells[i],
-        a = fitPitch(rect.width, rect.height);
-      const { distance, offsetY } = boardFrame(rect.width, rect.height, a);
-      const d = distance - z * Math.cos(a) - h * Math.sin(a);
-      const k = rect.height / 2 / Math.tan((16 * Math.PI) / 180) / d;
+    const { pitch, scale, centerY } = boardFrame(rect.width, rect.height);
+    function at(i, h = 0.27) {
+      const { x, z } = cells[i];
       return [
-        Math.round(rect.x + rect.width / 2 + x * k),
+        Math.round(rect.x + rect.width / 2 + x * scale),
         Math.round(
           rect.y +
-            rect.height / 2 -
-            offsetY +
-            (z * Math.sin(a) - h * Math.cos(a)) * k,
+            rect.height / 2 +
+            (centerY + z * Math.sin(pitch) - h * Math.cos(pitch)) * scale,
         ),
       ];
     }
     for (let i of ids) {
-      await p.touchscreen.tap(...at(i, 1.09));
+      await p.touchscreen.tap(...at(i, 0.74));
       assert.equal(await selected(), i, "head " + i + " width " + width);
     }
     await p.keyboard.press("Escape");

@@ -496,3 +496,16 @@ details.hand:not([open]) .choices {
 details.hand summary {
   border-radius: 12px;
 }
+/* The star's tip fits between the toolbars, so the board can use the full height. */
+@media (min-width: 800px) and (aspect-ratio >= 6/5) {
+  body[data-screen="play"] #stage {
+    inset: 4px 0 0;
+  }
+  body[data-screen="play"]:has(.hand[open], .hand.aim) #stage {
+    top: var(--head);
+    right: var(--right-rail);
+  }
+  body[data-screen="play"] main > header {
+    right: calc(50% + clamp(64px, 11dvh, 110px));
+  }
+}

@@ -1,5 +1,7 @@
 import { chromium } from "playwright";
 import { preview } from "vite";
+import { boardFrame } from "./framing.ts";
+import { cells } from "./shared/game.ts";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 mkdirSync("screens", { recursive: true });
@@ -40,7 +42,18 @@ try {
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
       await page.waitForTimeout(60);
-      const issues = await page.evaluate(() => {
+      // Every space must stay clear of the controls while playing.
+      const rect = await page.locator("#stage canvas").boundingBox();
+      const frame = boardFrame(rect.width, rect.height);
+      const spaces = ["play", "deck", "aim"].includes(screen)
+        ? cells.map(({ x, z }) => [
+            rect.x + rect.width / 2 + x * frame.scale,
+            rect.y +
+              rect.height / 2 +
+              (frame.centerY + z * Math.sin(frame.pitch)) * frame.scale,
+          ])
+        : [];
+      const issues = await page.evaluate((spaces) => {
         const problems = [];
         const el = (s) => document.querySelector(s);
         const bounds = (node) => node.getBoundingClientRect();
@@ -84,13 +97,11 @@ try {
           )
             problems.push("title exceeds two lines");
         }
-        const b = bounds(el("#stage"));
-        const h = el(".hand");
-        if (h) {
-          const r = bounds(h);
-          if (r.top < b.bottom - 4 && r.left < b.right - 4)
-            problems.push("tray bounds");
-        }
+        for (const [x, y] of spaces)
+          if (document.elementFromPoint(x, y)?.tagName !== "CANVAS") {
+            problems.push("board covered");
+            break;
+          }
         if (
           el("main>header") &&
           bounds(el("main>header")).right > bounds(el("main>nav")).left &&
@@ -98,7 +109,7 @@ try {
         )
           problems.push("header");
         return problems;
-      });
+      }, spaces);
       for (const problem of issues)
         errors.add(screen + " " + lang + " " + width + " " + problem);
       if (

@@ -347,7 +347,9 @@ function modal() {
             "</p><p>" +
             t("起點有圓、三角或方形標記，目標是對面的同色旗幟。") +
             "</p><p>" +
-            t("長按放大，滑動選棋，放開確認。拖曳旋轉，雙指縮放，雙擊重置。") +
+            t(
+              "亮黃圈的棋子可以走。長按放大，滑動選棋，放開確認。雙指或滾輪縮放，放大後拖曳移動，雙擊重置。",
+            ) +
             "</p>";
   return (
     '<div class=shade><article role="dialog" aria-labelledby="dialog-title" aria-modal="true" class="' +
@@ -580,7 +582,16 @@ function render() {
   document
     .querySelector("#stage")
     .setAttribute("data-board", JSON.stringify(g.b));
-  paint(g, sel, pref.hints, home || setup, cursor, card, target);
+  paint(
+    g,
+    sel,
+    pref.hints,
+    home || setup,
+    cursor,
+    card,
+    target,
+    mode === "play" && !count && !casting && mySeat() === g.turn,
+  );
   if (mode === "play" && !online && ui.querySelector("#undo"))
     (ui.querySelector("#undo") as HTMLButtonElement).disabled =
       casting || !stack.length;

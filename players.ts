@@ -163,14 +163,34 @@ function sculpt(id: number) {
 export function createPlayers(scene: T.Scene) {
   const players = [0, 1, 2].map(sculpt);
   players.forEach((p) => scene.add(p.mesh));
-  return (g: Game, theme: number) => {
+  let seated = 0;
+  function update(g: Game, theme: number) {
+    seated = g.seats.length;
     players.forEach(({ mesh, paint }, id) => {
-      mesh.visible = id < g.seats.length;
-      if (!mesh.visible) return;
+      if (id >= seated) return;
       const angle = (g.seats[id] * Math.PI) / 3;
       mesh.position.set(11.58 * Math.sin(angle), 0, 11.58 * Math.cos(angle));
       mesh.rotation.y = angle + Math.PI;
       paint(palettes[theme][id]);
     });
-  };
+  }
+  // Show a player only when the whole figure fits, never cut off at the edge.
+  function fit(cam: T.Camera) {
+    players.forEach(({ mesh }, id) => {
+      mesh.visible =
+        id < seated &&
+        [-1.8, 1.5].every((y) =>
+          [-1, 1].every((side) => {
+            const p = mesh.position
+              .clone()
+              .setY(y)
+              .applyMatrix4(cam.matrixWorldInverse);
+            p.x += side;
+            p.applyMatrix4(cam.projectionMatrix);
+            return Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1;
+          }),
+        );
+    });
+  }
+  return { update, fit };
 }

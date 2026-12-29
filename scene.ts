@@ -1,6 +1,6 @@
 import { createPlayers } from "./players";
 import { hopPose, moveTiming } from "./hops";
-import { boardFrame, fitPitch } from "./framing";
+import { boardFrame } from "./framing";
 import * as T from "three";
 import {
   cells,
@@ -13,7 +13,7 @@ const el = document.querySelector("#stage") as HTMLElement,
   r = new T.WebGLRenderer({ alpha: true, antialias: true }),
   canvas = r.domElement,
   s = new T.Scene(),
-  cam = new T.PerspectiveCamera(32, 1, 0.1, 150);
+  cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
 el.append(canvas);
 const light = new T.DirectionalLight(0xfff4df, 3);
 light.position.set(-6, 15, 8);
@@ -150,6 +150,10 @@ const glow = new T.Mesh(
 );
 s.add(glow);
 let board: number[] = [];
+// Shorter pawns leave the row behind them visible and easy to tap.
+const squash = 0.68,
+  rest = 0.4 * squash,
+  head = headHeight * squash;
 function layoutPiece(
   j: number,
   x: number,
@@ -163,8 +167,8 @@ function layoutPiece(
   if (slot === undefined) return;
   function place(m, index, dy, scale = 1) {
     const pose = new T.Matrix4()
-      .makeScale(scale, scale, scale)
-      .setPosition(0, dy, 0);
+      .makeScale(scale, scale * squash, scale)
+      .setPosition(0, dy * squash, 0);
     if (tilt) pose.premultiply(tilt);
     pose.elements[12] += x;
     pose.elements[13] += y;
@@ -176,7 +180,7 @@ function layoutPiece(
   place(trim, slot, -0.06);
   place(crown, slot, th === 2 ? headHeight : 0.39);
   place(marks[v], markSlots[j], headHeight + 0.25, 1.28);
-  const size = 1 / (1 + 0.45 * Math.max(0, y - 0.4));
+  const size = 1 / (1 + 0.45 * Math.max(0, y - rest));
   shadow.setMatrixAt(
     slot,
     new T.Matrix4().makeScale(size, 1, size).setPosition(x, 0.012, z),
@@ -230,7 +234,7 @@ function animate(path: number[], raised: boolean) {
     layoutPiece(
       j,
       a.x + (b.x - a.x) * progress,
-      0.4 + lift + initial,
+      rest + lift + initial,
       a.z + (b.z - a.z) * progress,
       new T.Matrix4().makeRotationAxis(axis, lean),
     );
@@ -284,35 +288,47 @@ function animate(path: number[], raised: boolean) {
   return pose;
 }
 let angle = 0,
-  autoPitch = true,
-  pitch = 0.96,
   zoom = 1,
+  panX = 0,
+  panY = 0,
+  scale = 1,
   home = false,
   points = [],
   selected = -1;
 export function reset(seat = 0) {
   angle = (seat * Math.PI) / 3;
-  autoPitch = true;
   zoom = 1;
   draw();
 }
 function draw() {
-  let w = el.clientWidth,
+  const w = el.clientWidth,
     h = el.clientHeight;
   if (!w || !h) return;
-  const playing = document.body.dataset.screen === "play";
-  if (autoPitch) pitch = playing ? fitPitch(w, h) : 0.96;
-  const { distance, offsetY } = boardFrame(w, h, pitch, zoom, playing, angle);
-  cam.setViewOffset(w, h, 0, offsetY, w, h);
+  const frame = boardFrame(w, h, document.body.dataset.screen === "play");
+  scale = frame.scale * zoom;
+  const halfW = w / 2 / scale,
+    halfH = h / 2 / scale;
+  // Panning stops at the board edge, and has no effect until zoomed in.
+  const limitX = Math.max(0, frame.halfWidth - halfW),
+    limitY = Math.max(0, frame.halfHeight - halfH);
+  panX = T.MathUtils.clamp(panX, -limitX, limitX);
+  panY = T.MathUtils.clamp(panY, -limitY, limitY);
+  const y = frame.centerY + panY;
+  cam.left = panX - halfW;
+  cam.right = panX + halfW;
+  cam.top = y + halfH;
+  cam.bottom = y - halfH;
+  cam.updateProjectionMatrix();
   cam.position
     .set(
-      Math.sin(angle) * Math.cos(pitch),
-      Math.sin(pitch),
-      Math.cos(angle) * Math.cos(pitch),
+      Math.sin(angle) * Math.cos(frame.pitch),
+      Math.sin(frame.pitch),
+      Math.cos(angle) * Math.cos(frame.pitch),
     )
-    .multiplyScalar(distance);
+    .multiplyScalar(40);
   cam.lookAt(0, 0, 0);
   cam.updateMatrixWorld();
+  updatePlayers.fit(cam);
   r.render(s, cam);
 }
 new ResizeObserver(() => {
@@ -328,12 +344,13 @@ export function paint(
   cursor = -1,
   card: Card | null = null,
   target = -1,
+  mine = false,
 ) {
-  home = menu && !pref.quiet;
+  home = menu;
   let th = pref.theme;
   const colors = palettes[th];
   zones.update(g, th);
-  updatePlayers(g, th);
+  updatePlayers.update(g, th);
   if (lastQuality !== pref.quality) {
     lastQuality = pref.quality;
     r.shadowMap.enabled = lastQuality === 2;
@@ -388,9 +405,12 @@ export function paint(
   marks.forEach((m) => (m.count = 0));
   glow.visible = i >= 0;
   if (i >= 0) glow.position.set(cells[i].x, 0.046, cells[i].z);
+  // Before a piece is picked, ring the ones that have somewhere to go.
+  const movable = (j: number) =>
+    mine && hints && !card && i < 0 && g.b[j] === turn && paths(g.b, j).size;
   points = cells.map(({ x, z }, j) => {
     let v = g.b[j],
-      y = v < 0 ? 0 : i === j && motionEnabled() ? 0.66 : 0.4;
+      y = v < 0 ? 0 : i === j && motionEnabled() ? rest + 0.26 : rest;
     let pos = new T.Vector3(x, y, z);
     if (v >= 0) {
       slots[j] = balls.count++;
@@ -401,7 +421,7 @@ export function paint(
     resting[j] =
       target === j || cursor === j || i === j
         ? "white"
-        : sources?.has(j)
+        : sources?.has(j) || movable(j)
           ? "#fff984"
           : g.last.includes(j)
             ? "#ffdc57"
@@ -474,17 +494,18 @@ function hit(e: PointerEvent) {
     const center = project(p);
     let d = Math.hypot(center.x - x, center.y - y);
     if (j === selected) {
-      const base = project(new T.Vector3(p.x, 0.4, p.z));
+      const base = project(new T.Vector3(p.x, rest, p.z));
       d = Math.min(d, Math.hypot(base.x - x, base.y - y));
     }
     if (j === exact && board[j] >= 0) {
-      const head = project(new T.Vector3(p.x, p.y + headHeight, p.z));
-      d = Math.min(d, Math.hypot(head.x - x, head.y - y));
+      const top = project(new T.Vector3(p.x, p.y + head, p.z));
+      d = Math.min(d, Math.hypot(top.x - x, top.y - y));
     }
     if (j === exact) d *= 0.78;
-    else if (d > 22) return;
+    else if (d > Math.max(22, scale * 0.75)) return;
     // Only fall back to a nearby destination when the tap missed a surface.
-    if (legal.has(j) && exact !== undefined && exact !== j && d > 9) return;
+    if (legal.has(j) && exact !== undefined && exact !== j && d > scale * 0.6)
+      return;
     if (d < best) {
       best = d;
       id = j;
@@ -501,13 +522,7 @@ document.body.append(lens);
 const glass = lens.getContext("2d");
 function inspect(e: PointerEvent) {
   const id = hit(e),
-    anchor = id >= 0 ? points[id] : new T.Vector3(),
-    pixels =
-      canvas.clientHeight /
-      (2 *
-        Math.tan((cam.fov * Math.PI) / 360) *
-        -anchor.clone().applyMatrix4(cam.matrixWorldInverse).z),
-    size = Math.max(62, pixels * 2.7);
+    size = Math.max(62, scale * 2.7);
   lens.hidden = false;
   lens.style.left =
     T.MathUtils.clamp(e.clientX - 74, 4, innerWidth - 152) + "px";
@@ -522,7 +537,7 @@ function inspect(e: PointerEvent) {
     canvas.clientWidth,
     canvas.clientHeight,
     e.offsetX - size / 2,
-    e.offsetY - size / 2 + (cam.view?.offsetY ?? 0),
+    e.offsetY - size / 2,
     size,
     size,
   );
@@ -538,7 +553,7 @@ function inspect(e: PointerEvent) {
   glass.arc(
     148 + ((c.x - e.offsetX) * 296) / size,
     148 + ((c.y - e.offsetY) * 296) / size,
-    id < 0 ? 35 : Math.min(63, (pixels * 0.49 * 296) / size),
+    id < 0 ? 35 : Math.min(63, (scale * 0.49 * 296) / size),
     0,
     Math.PI * 2,
   );
@@ -553,7 +568,7 @@ let origin: PointerEvent,
   prev: PointerEvent,
   dragging = false,
   multi = false,
-  pinch = 0,
+  pinch: { x: number; y: number; d: number } | null = null,
   hold: number;
 const touches = new Map<number, PointerEvent>();
 function cancelGesture() {
@@ -562,7 +577,7 @@ function cancelGesture() {
   touches.clear();
   prev = origin = null;
   multi = dragging = false;
-  pinch = 0;
+  pinch = null;
 }
 canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.onpointerdown = (e) => {
@@ -600,9 +615,17 @@ canvas.onpointermove = (e) => {
   if (multi) {
     if (touches.size === 2) {
       const [a, b] = [...touches.values()],
-        d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
-      if (pinch) scale(d / pinch);
-      pinch = d;
+        box = canvas.getBoundingClientRect(),
+        next = {
+          x: (a.clientX + b.clientX) / 2 - box.x,
+          y: (a.clientY + b.clientY) / 2 - box.y,
+          d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        };
+      if (pinch && !home) {
+        pan(next.x - pinch.x, next.y - pinch.y);
+        zoomAt(next.d / Math.max(1, pinch.d), next.x, next.y);
+      }
+      pinch = next;
     }
     return;
   }
@@ -612,27 +635,33 @@ canvas.onpointermove = (e) => {
   }
   if (
     Math.hypot(e.clientX - origin.clientX, e.clientY - origin.clientY) >
-    (e.pointerType === "touch" ? 11 : 6)
+    // Nothing to pan at normal size, so forgive a tap that slides a little.
+    (zoom === 1 ? 24 : e.pointerType === "touch" ? 11 : 6)
   )
     dragging = true;
   if (dragging) {
     window.clearTimeout(hold);
-    angle -= (e.clientX - prev.clientX) * 0.007;
-    autoPitch = false;
-    pitch = T.MathUtils.clamp(
-      pitch + (e.clientY - prev.clientY) * 0.006,
-      0.524,
-      1.48,
-    );
-    draw();
+    pan(e.clientX - prev.clientX, e.clientY - prev.clientY);
   }
   prev = e;
 };
-function scale(k) {
-  zoom = T.MathUtils.clamp(zoom * k, 0.7, 2.6);
+function pan(dx: number, dy: number) {
+  panX -= dx / scale;
+  panY += dy / scale;
   draw();
 }
-canvas.onwheel = (e) => scale(Math.exp(-e.deltaY * 0.001));
+// Keep the point under the pointer in place while zooming.
+function zoomAt(k: number, x: number, y: number) {
+  const next = T.MathUtils.clamp(zoom * k, 1, 3),
+    shift = (1 - zoom / next) / scale;
+  panX += (x - canvas.clientWidth / 2) * shift;
+  panY -= (y - canvas.clientHeight / 2) * shift;
+  zoom = next;
+  draw();
+}
+canvas.onwheel = (e) => {
+  if (!home) zoomAt(Math.exp(-e.deltaY * 0.001), e.offsetX, e.offsetY);
+};
 canvas.onpointercancel = cancelGesture;
 canvas.onlostpointercapture = (e) => {
   if (touches.has(e.pointerId)) cancelGesture();
@@ -647,9 +676,3 @@ export function input(fn) {
     if (tap) fn(target);
   };
 }
-setInterval(() => {
-  if (home && !origin) {
-    angle += 0.002;
-    draw();
-  }
-}, 50);
