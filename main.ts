@@ -897,7 +897,7 @@ document.onkeydown = (e) => {
     cursor = -1;
   }
 };
-import { endpoints } from "./config";
+import { endpoint } from "./config";
 let online = false,
   ws: WebSocket,
   room,
@@ -911,18 +911,6 @@ let online = false,
   opened = false,
   invite = location.hash.slice(1).split("/"),
   session = "";
-let backend = 0,
-  failures = 0;
-function pinnedBackend() {
-  if (invite[3] === "backup" && endpoints.length > 1) return 1;
-  if (invite[3] === "primary") return 0;
-  if (session && !invite[0]) {
-    try {
-      return sessionStorage.starBackend === "1" && endpoints.length > 1 ? 1 : 0;
-    } catch {}
-  }
-  return undefined;
-}
 
 try {
   session = sessionStorage.starKey || "";
@@ -931,7 +919,6 @@ function remember(key) {
   session = key;
   try {
     sessionStorage.starKey = key;
-    sessionStorage.starBackend = String(backend);
   } catch {}
 }
 function esc(s) {
@@ -963,20 +950,16 @@ function connect() {
   mode = "lobby";
   notice = "連線中";
   render();
-  backend = pinnedBackend() ?? backend;
-  let socket = (ws = new WebSocket(endpoints[backend]));
-  let openedSocket = false;
+  let socket = (ws = new WebSocket(endpoint));
   const timeout = setTimeout(
     () => {
       if (socket.readyState === WebSocket.CONNECTING) socket.close();
     },
-    backend === 0 ? 15000 : 6000,
+    15000,
   );
   socket.onopen = () => {
     if (socket !== ws) return;
     clearTimeout(timeout);
-    openedSocket = true;
-    failures = 0;
     notice = "";
     if (session && !invite[0]) send({ a: "resume", key: session });
     chat.setConnected(true);
@@ -987,16 +970,6 @@ function connect() {
     if (socket !== ws) return;
     chat.setConnected(false);
     if (online) {
-      if (
-        !openedSocket &&
-        ++failures >= 1 &&
-        endpoints.length > 1 &&
-        !invite[0]
-      ) {
-        if (session) remember("");
-        backend = (backend + 1) % endpoints.length;
-        failures = 0;
-      }
       notice = "重新連線中";
       rooms = [];
       room = null;
@@ -1157,9 +1130,7 @@ function net(id) {
           "/" +
           k +
           "/" +
-          room.tokens[k] +
-          "/" +
-          (backend === 1 ? "backup" : "primary"),
+          room.tokens[k],
       )
       .then(() => {
         notice = "已複製";
